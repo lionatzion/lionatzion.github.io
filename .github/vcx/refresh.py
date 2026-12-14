@@ -226,6 +226,11 @@ def review(state,today):
     leads=attempt('Fund disclosure news',lambda:rss('("Fundrise Innovation Fund" OR "Fundrise VCX") (NAV OR "net asset value" OR holdings)',since))
     for row in (leads or [])[:10]:
         log(row)
+    state['coverage']={
+        'secIndex': bool(direct), 'secondaryIndex': bool(index and not direct),
+        'secFacts': bool(fact), 'fundPage': bool(page), 'fundNews': leads is not None,
+        'attempt': str(today)
+    }
     if (index or fact) and (page or leads is not None):
         state['fundReview']=str(today)
     else:
@@ -243,8 +248,16 @@ def review(state,today):
     log('### Valuation leads for review')
     start=(dt.date.fromisoformat(state['companyReview'] or '2026-12-11')-DAY).isoformat()
     complete=True
-    for name in ['OpenAI','Databricks','Ramp fintech','Anduril','Flock Safety','Shield AI','Anthropic','SpaceX']:
+    issuers={'OpenAI':'openai.com','Databricks':'databricks.com','Ramp fintech':'ramp.com',
+             'Anduril':'anduril.com','Flock Safety':'flocksafety.com','Shield AI':'shield.ai',
+             'Anthropic':'anthropic.com','SpaceX':'spacex.com'}
+    for name,domain in issuers.items():
         query=f'"{name.split()[0] if name=="Ramp fintech" else name}" (valuation OR funding OR "stock split" OR financing OR IPO OR "tender offer")'
+        official=attempt(name+' issuer news',lambda:rss('site:'+domain+' (funding OR valuation OR financing OR IPO OR split)',start))
+        if official:
+            log('**Issuer domain search · '+domain+'**')
+            for item in official[:4]:
+                log(item)
         results=attempt(name,lambda:rss(query,start))
         if results is None:
             complete=False
@@ -254,6 +267,7 @@ def review(state,today):
         for item in results[:5]:
             log(item)
         time.sleep(.4)
+    state['coverage']['companyNews']=complete
     if complete:
         state['companyReview']=str(today)
     else:

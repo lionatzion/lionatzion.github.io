@@ -20,7 +20,7 @@ jobs:
       contents: write
       pages: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Check trading calendar and source parsers
@@ -43,8 +43,12 @@ jobs:
             jq -n --arg sha "$(git rev-parse HEAD:vcx/app.js)" --arg content "$(base64 -w0 vcx/app.js)" \
               '{message:"Refresh VCX closing data and disclosure checks",branch:"main",sha:$sha,content:$content}' |
               gh api -X PUT "$repo/contents/vcx/app.js" --input - --jq .commit.html_url
-            gh api -X POST "$repo/pages/builds" --jq .status
+          elif curl -fsS --max-time 15 "https://lionatzion.github.io/vcx/app.js?preflight=$GITHUB_RUN_ID" -o "$RUNNER_TEMP/previous.js" &&
+               cmp -s vcx/app.js "$RUNNER_TEMP/previous.js"; then
+            exit 0
           fi
+          # Retry publication even if a previous run committed but failed to build.
+          gh api -X POST "$repo/pages/builds" --jq .status
       - name: Verify public deployment
         run: |
           set -euo pipefail

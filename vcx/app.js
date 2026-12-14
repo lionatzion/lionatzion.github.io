@@ -68,6 +68,22 @@ function showSnapshot(){
  $('closeDate').textContent='Closing prices · '+dateLabel(session);
  $('marketDate').textContent=dateLabel(session);
  $('reviewDate').textContent=[['Filing search',fundReview],['Valuation news',companyReview]].filter(([,date])=>date).map(([label,date])=>label+' checked '+dateLabel(date)).join(' · ')||'Holdings as of September 30, 2026';
+ const coverage=snapshot.coverage;
+ if(coverage && $('coverage')){
+   const list=[];
+   if(coverage.secIndex) list.push('SEC filings');
+   if(coverage.secondaryIndex) list.push('secondary filing index');
+   if(coverage.secFacts) list.push('SEC structured NAV data');
+   if(coverage.fundPage) list.push('Fundrise website');
+   if(coverage.fundNews) list.push('fund news');
+   if(coverage.companyNews) list.push('portfolio news');
+   const status=document.createElement('p');
+   status.textContent='Sources reached on '+dateLabel(coverage.attempt)+' · '+(list.join(', ')||'No current data')+'.';
+   if(!coverage.secFacts && !coverage.fundPage){
+     status.textContent+=' The direct NAV sources were unavailable. The reported NAV remains at its last verified date.';
+   }
+   $('coverage').append(status);
+ }
  $('reported').textContent=dollar(official.nav);
  $('reportedDate').textContent=dateLabel(official.date);
  $('vcxClose').textContent=dollar(prices.VCX);
