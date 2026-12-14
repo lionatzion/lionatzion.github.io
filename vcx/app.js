@@ -1,0 +1,192 @@
+'use strict';
+const $ = id => document.getElementById(id);
+const home = 'https://lionatzion.github.io/vcx/';
+const shares = 36.24738, assets = 809.49866689; // millions
+const version = '20261214';
+const fields = [
+ ['price','VCX price ($)',14.75,.01,1000,'December 11 close'],
+ ['ant','Anthropic ($/share)',121.64,0,1000,'Assumed reference $58.90095'],
+ ['spcx','SpaceX ($/share)',144.76,0,1000,'September close $150.86'],
+ ['oai','OpenAI ($B)',1250,0,10000,'Reference $852B'],
+ ['db','Databricks ($B)',190,0,2000,'Reference $190B'],
+ ['ramp','Ramp ($B)',44,0,1000,'Reference $44B'],
+ ['anduril','Anduril ($B)',90,0,1000,'Assumed reference $90B'],
+ ['antHair','Anthropic haircut (%)',0,0,100,'Reduces gains only'],
+ ['oaiHair','OpenAI haircut (%)',0,0,100,'Reduces gains only'],
+ ['flock','Flock impairment (%)',0,0,100,'Loss on $24.18M'],
+ ['other','Other change ($M)',0,-800,1000,'Signed net adjustment']
+];
+const cases = {
+ base:['December 11 model',{},'Uses December 11 closes and assumes OpenAI at $1.25T. Other private holdings stay flat.'],
+ flat:['No OpenAI uplift',{oai:852},'Only the two public holdings change. OpenAI stays at $852B.'],
+ expanded:['Expanded financing',{db:232,ramp:60,other:6.5245284},'Adds Databricks at $232B, Ramp at $60B and a hypothetical $6.52M Shield AI gain under Other change.'],
+ sept:['September NAV',{ant:58.90095,spcx:150.86,oai:852},'Resets all holdings to September values. The comparison price remains the December 11 VCX close.']
+};
+const positions = [
+ ['Anthropic',173.628474,'ant',58.90095,'antHair'],
+ ['SpaceX',22.33025,'spcx',150.86],
+ ['OpenAI',71.236,'oai',852,'oaiHair'],
+ ['Databricks',127.598526,'db',190],
+ ['Ramp',36.98796,'ramp',44],
+ ['Anduril',26.824377,'anduril',90]
+];
+const dollar = x => (x<0?'−':'')+'$'+Math.abs(x).toFixed(2);
+const signed = x => Math.abs(x)<1e-10?'$0.00':(x>0?'+':'')+dollar(x);
+const pct = x => x.toFixed(1)+'%';
+const presets = [...document.querySelectorAll('[data-key]')];
+const actions = [$('share'),$('copy'),$('csv')];
+let current;
+function model(v){
+ const rows = positions.map(([name,value,id,ref,hair])=>{
+   const change=value*(v[id]/ref-1);
+   return [name,value,change>0?change*(1-(v[hair]||0)/100):change];
+ });
+ rows.push(['Flock',24.179907,-24.179907*v.flock/100],['Other',null,v.other]);
+ const delta=rows.reduce((sum,r)=>sum+r[2],0);
+ const net=assets+delta, nav=net/shares;
+ const discount=nav>0?100*(1-v.price/nav):null;
+ const prices=nav>0?[50,40,35,30,25,20,10,0].map(d=>{
+   const p=nav*(1-d/100);
+   return [d,p,100*(p/v.price-1)];
+ }):[];
+ return {v,rows,delta,net,nav,discount,prices};
+}
+function keyFor(v){
+ return Object.keys(cases).find(k=>fields.every(([id,,def])=>v[id]===(cases[k][1][id]??def)));
+}
+function link(v){
+ return home+'#'+new URLSearchParams({v:version,...v});
+}
+function render(shared=false){
+ $('fallback').hidden=true;
+ $('status').textContent='';
+ const v={};
+ let error='';
+ for(const [id,label,,min,max,note] of fields){
+   const el=$(id);
+   v[id]=el.valueAsNumber;
+   el.nextElementSibling.textContent=el.validity.valid?note:'Enter '+min+' to '+max;
+   if(!el.validity.valid&&!error) error=label+' must be between '+min+' and '+max+'.';
+ }
+ actions.forEach(b=>b.disabled=!!error);
+ const key=keyFor(v);
+ presets.forEach(b=>b.setAttribute('aria-pressed',String(key===b.dataset.key)));
+ $('mode').textContent=(shared?'Shared · ':'')+(key?cases[key][0]:'Custom scenario');
+ $('explain').textContent=error||(key?cases[key][2]:'Custom values replace the preset. Unmodeled holdings and share count stay fixed.');
+ if(error){
+   current=null;
+   for(const id of ['nav','gap','assets','total']) $(id).textContent='N/A';
+   for(const id of ['bars','rows','prices','at']) $(id).textContent='';
+   $('status').textContent=error;
+   $('ticker').textContent='Check inputs ↑';
+   return;
+ }
+ current=model(v);
+ const {rows,delta,net,nav,discount,prices}=current;
+ const kind=discount<0?'Premium to NAV':'Discount to NAV';
+ $('kind').textContent=kind;
+ $('nav').textContent=dollar(nav);
+ $('assets').textContent=Math.abs(net)>=1000?(net<0?'−':'')+'$'+(Math.abs(net)/1000).toFixed(3)+'B':dollar(net)+'M';
+ $('gap').textContent=discount===null?'N/A':pct(Math.abs(discount));
+ $('at').textContent='At '+dollar(v.price);
+ $('ticker').textContent='NAV '+dollar(nav)+(discount===null?'':'  ·  '+$('gap').textContent+(discount<0?' premium':' discount'))+'  ·  Share ↑';
+ if(nav<=0) $('status').textContent='NAV must be positive to calculate a discount or implied prices.';
+ const max=Math.max(.00001,...rows.map(r=>Math.abs(r[2])));
+ $('bars').innerHTML=rows.map(([name,,d])=>'<div class="row"><span>'+name+'</span><div class="track"><i class="'+(d<0?'loss':'')+'" style="width:'+50*Math.abs(d)/max+'%"></i></div><span>'+signed(d/shares)+'</span></div>').join('');
+ $('total').textContent=signed(delta/shares);
+ $('rows').innerHTML=rows.map(([name,value,d])=>'<tr><td>'+name+'</td><td>'+(value===null?'N/A':value.toFixed(3))+'</td><td>'+d.toFixed(3)+'</td><td>'+signed(d/shares)+'</td></tr>').join('');
+ $('prices').innerHTML=prices.map(([d,p,x])=>'<tr><td>'+d+'%</td><td>'+dollar(p)+'</td><td>'+pct(x)+'</td></tr>').join('')||'<tr><td colspan="3">Unavailable for nonpositive NAV</td></tr>';
+}
+function reset(k){
+ for(const [id,,val] of fields) $(id).value=cases[k][1][id]??val;
+ render();
+}
+function loadScenario(){
+ const q=new URLSearchParams(location.hash.slice(1));
+ if(!location.hash) return reset('base');
+ if(q.get('v')!==version||q.size!==fields.length+1||fields.some(([id,,,min,max])=>{
+   const raw=q.get(id);
+   return !raw||!/^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(raw)||Number(raw)<min||Number(raw)>max;
+ })){
+   reset('base');
+   $('status').textContent='Invalid or outdated link. Showing December 11 defaults.';
+   return;
+ }
+ fields.forEach(([id])=>$(id).value=Number(q.get(id)));
+ render(true);
+}
+function edited(){
+ if(location.hash) history.replaceState(null,'',location.pathname+location.search);
+}
+async function copyText(value,message){
+ try{
+   await navigator.clipboard.writeText(value);
+   $('status').textContent=message;
+ }catch{
+   $('fallback').hidden=false;
+   $('fallback').value=value;
+   $('fallback').select();
+   $('status').textContent='Select and copy the text below.';
+ }
+}
+function download(){
+ const {v,rows,net,nav,discount,prices,delta}=current;
+ const data=[
+  ['VCX independent scenario','2026-12-14'],['Holdings date','2026-09-30'],['Default price date','2026-12-11'],
+  ['Scenario link',link(v)],['Baseline net assets USD M',assets],['Shares',36247380],['Reported NAV USD',22.33],
+  ['Scenario NAV USD',nav],['Scenario assets USD M',net],['Discount percent (negative is premium)',discount??'N/A'],
+  [],['Input','Value'],...fields.map(([id,label])=>[label,v[id]]),
+  [],['Holding','September USD M','Change USD M','Change USD per share','Reference price or USD B'],
+  ...rows.map(([n,p,d],i)=>[n,p??'',d,d/shares,positions[i]?.[3]??'']),
+  ['Total change','',delta,delta/shares],[],['Discount percent','Implied USD','Change percent'],...prices,
+  [],['Hypothetical only. See methodology and source links at',home+'#sources']
+ ];
+ const csv=data.map(row=>row.map(x=>'"'+String(x).replaceAll('"','""')+'"').join(',')).join('\r\n');
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'}));
+ a.download='VCX-scenario-2026-12-14.csv';
+ a.click();
+ setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+}
+let group;
+fields.forEach(([id,label,val,min,max,note],i)=>{
+ if([0,1,7].includes(i)){
+   const heading=document.createElement('h3');
+   heading.textContent=i===0?'Comparison price':i===1?'Holdings':'Adjustments';
+   $('fields').append(heading);
+ }
+ if(i===0||i%2===1){
+   group=document.createElement('div');
+   if(i)group.className='pair';
+   $('fields').append(group);
+ }
+ const field=document.createElement('label');
+ field.innerHTML=label+'<input required type="number" id="'+id+'" inputmode="'+(min<0?'text':'decimal')+'" min="'+min+'" max="'+max+'" step="any" value="'+val+'"><span>'+note+'</span>';
+ group.append(field);
+});
+$('fields').addEventListener('input',()=>{edited();render()});
+presets.forEach(b=>b.onclick=()=>{edited();reset(b.dataset.key)});
+$('share').onclick=()=>copyText(link(current.v),'Scenario link copied.');
+$('copy').onclick=()=>{
+ const {v,nav,discount}=current;
+ const gap=discount===null?'Discount unavailable':pct(Math.abs(discount))+(discount<0?' premium':' discount');
+ copyText('VCX | Hypothetical NAV '+dollar(nav)+' per share · '+gap+' at '+dollar(v.price)+'\nIndependent scenario based on September 30, 2026 holdings. Model dated December 14, 2026.\n'+link(v),'Results and link copied.');
+};
+$('csv').onclick=download;
+function route(){
+ if(['#sources','#mode'].includes(location.hash)) {
+   if(!current) reset('base');
+   return;
+ }
+ loadScenario();
+}
+window.addEventListener('hashchange',route);
+route();
+// In-page navigation keeps the current scenario fragment intact.
+document.querySelectorAll('a[href^="#"]').forEach(a=>a.addEventListener('click',event=>{
+ event.preventDefault();
+ const target=document.querySelector(a.hash);
+ target.tabIndex=-1;
+ target.focus({preventScroll:true});
+ target.scrollIntoView({block:'start'});
+}));
