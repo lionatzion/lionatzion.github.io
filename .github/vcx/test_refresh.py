@@ -43,6 +43,18 @@ class TestSources(unittest.TestCase):
         for bad in [doc.replace('Innovation','Other'),doc.replace('22. 33','33.45'),doc.replace('36,247,380','123')]:
             with self.assertRaises(ValueError):r.reports.parse_report(bad,d)
         with self.assertRaises(ValueError):r.reports.parse_report(doc,self.today)
+    def test_tagged_nav(self):
+        text=("""
+        <xbrli:context id="fund"><xbrli:identifier>0001867090</xbrli:identifier>
+        <xbrli:instant>2026-09-30</xbrli:instant></xbrli:context>
+        <xbrli:unit id="u"><xbrli:measure>iso4217:USD</xbrli:measure>
+        <xbrli:measure>xbrli:shares</xbrli:measure></xbrli:unit>
+        <ix:nonFraction name="us-gaap:NetAssetValuePerShare" contextRef="fund" unitRef="u">22.33</ix:nonFraction>""")
+        def parse(s):return r.reports.inline_nav(s,'2026-09-30','https://www.sec.gov/')
+        self.assertEqual(parse(text)['nav'],22.33)
+        for wrong in [text.replace('1867090','9876543'),text.replace('USD','EUR'),text.replace('2026-09','2025-09')]:
+            self.assertIsNone(parse(wrong))
+        with self.assertRaises(ValueError):parse(text+text.replace('22.33','40.00'))
     def test_notice(self):
         doc='Fundrise Innovation Fund, LLC. On September 30, 2026, NAV was $22.33.'
         self.assertEqual(r.reports.notice(doc,self.today)['nav'],22.33)

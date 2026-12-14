@@ -169,6 +169,9 @@ def nav_fact(data,today):
     facts=data['facts']['us-gaap']['NetAssetValuePerShare']['units']['USD/shares']
     eligible=[f for f in facts if f['form'].split('/')[0] in ('N-CSR','N-CSRS')
               and f['end']<=f['filed']<=str(today) and re.fullmatch(r'\d{10}-\d{2}-\d{6}',f['accn'])]
+    if not eligible:
+        log('Aggregate SEC feed has no shareholder-report NAV. Checking the original filings.')
+        return None
     f=max(eligible,key=lambda x:(x['end'],x['filed']))
     check(len({x['val'] for x in eligible if (x['end'],x['filed'])==(f['end'],f['filed'])})==1,'ambiguous NAV')
     check(0<f['val']<1000,'invalid NAV')
@@ -214,13 +217,22 @@ def review(state,today):
     if fact:
         log(f"- [SEC structured NAV]({fact['url']}) · {fact['date']} · ${fact['nav']:.2f}")
     documents=[]
+    tagged=[]
     if (SEC_DATA/'notices.json').exists():
         for item in json.loads((SEC_DATA/'notices.json').read_text()):
+            if item['form'].split('/')[0] in ('N-CSR','N-CSRS') and item['period'] and item['period']<=item['date']:
+                tag=attempt('Inline XBRL',lambda:reports.inline_nav(item['body'],item['period'],item['url']))
+                if tag:
+                    tagged.append(tag)
+                    log(f"- [SEC inline XBRL]({tag['url']}) · {tag['date']} NAV ${tag['nav']:.2f}")
             content=plain(re.sub(r'<(script|style|ix:header)\b.*?</\1>',' ',item['body'],flags=re.S|re.I))
             observation=attempt('SEC NAV notice',lambda:reports.notice(content,dt.date.fromisoformat(item['date']),item['url']))
             if observation:
                 documents.append(observation)
                 log(f"- [SEC report]({item['url']}) · {observation['date']} NAV ${observation['nav']:.2f}")
+    if fact:
+        tagged.append(fact)
+    fact=max(tagged,key=lambda x:x['date'],default=None)
     pdf=attempt('Fundrise reports',lambda:reports.reports(today,attempt,log))
     page=attempt('Fundrise investor page',fund_page)
     reported=attempt('Fundrise NAV',lambda:fund_nav(page,today)) if page else None
@@ -241,7 +253,7 @@ def review(state,today):
         print('::warning::Partial coverage of Fundrise or EDGAR. See run summary.')
     if not (fact or pdf or reported or documents):
         warn('No dated NAV source was accessible. Retained last verified figure.')
-    options=[x for x in (fact,pdf,reported,*documents) if x and x['date']>=state['official']['date']]
+    options=[x for x in (pdf,reported,*tagged,*documents) if x and x['date']>=state['official']['date']]
     for option in options:
         if len({x['nav'] for x in options if x['date']==option['date']})>1:
             warn('Official sources conflict on '+option['date'])

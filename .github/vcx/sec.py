@@ -43,17 +43,18 @@ def collect(root,email):
         return
     rows=json.loads((root/'submissions.json').read_text())['filings']['recent']
     notices=[]
-    for date,form,acc,doc in zip(*(rows[k] for k in ['filingDate','form','accessionNumber','primaryDocument'])):
+    for date,form,acc,doc,period in zip(*(rows[k] for k in ['filingDate','form','accessionNumber','primaryDocument','reportDate'])):
         if form.split('/')[0] not in {'8-K','497','497K','N-CSR','N-CSRS','424B3','N-2','N-2ASR'}:
             continue
-        if not str(today-dt.timedelta(days=120))<=date<=str(today):
+        days=240 if form.split('/')[0] in ('N-CSR','N-CSRS') else 120
+        if not str(today-dt.timedelta(days=days))<=date<=str(today):
             continue
         if not re.fullmatch(r'\d{10}-\d{2}-\d{6}',acc) or not re.fullmatch(r'[\w.-]+\.html?',doc):
             continue
         url=f'https://www.sec.gov/Archives/edgar/data/1867090/{acc.replace("-","")}/{doc}'
         try:
             body=fetch(url,email)
-            notices.append(dict(url=url,date=date,body=body))
+            notices.append(dict(url=url,date=date,body=body,form=form,period=period))
         except Exception as error:
             print('::warning::SEC document unavailable '+str(getattr(error,'code',type(error).__name__)))
         if len(notices)>=6:

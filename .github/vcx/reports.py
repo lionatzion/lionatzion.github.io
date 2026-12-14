@@ -75,3 +75,26 @@ def notice(body,today,url=FUND):
         if sum(d==latest[0] for d,_ in found)!=1:
             raise ValueError('conflicting disclosure')
         return dict(date=latest[0],nav=latest[1],url=url)
+
+def inline_nav(body,period,url):
+    """Select only USD per common share for this CIK at the filing report date."""
+    contexts=set()
+    for context,inner in re.findall(r'<xbrli:context\s+id="([^"]+)"[^>]*>(.*?)</xbrli:context>',body,re.I|re.S):
+        if (re.search(r'<xbrli:identifier[^>]*>0*1867090</xbrli:identifier>',inner,re.I)
+            and f'<xbrli:instant>{period}</xbrli:instant>' in inner
+            and ('<xbrli:segment>' not in inner or 'CommonStockMember' in inner)):
+            contexts.add(context)
+    units=set()
+    for unit,inner in re.findall(r'<xbrli:unit\s+id="([^"]+)"[^>]*>(.*?)</xbrli:unit>',body,re.I|re.S):
+        if re.findall(r'<xbrli:measure>[^:]+:([\w]+)</xbrli:measure>',inner)==['USD','shares']:
+            units.add(unit)
+    values=set()
+    for attributes,value in re.findall(r'<ix:nonFraction\b([^>]+)>([\d. ,]+)</ix:nonFraction>',body,re.I):
+        attrs=dict(re.findall(r'(\w+)="([^"]+)"',attributes))
+        if (attrs.get('name')=='us-gaap:NetAssetValuePerShare' and attrs.get('contextRef') in contexts
+            and attrs.get('unitRef') in units and attrs.get('scale','0')=='0' and 'sign' not in attrs):
+            values.add(float(value.replace(',','').replace(' ','')))
+    if len(values)==1 and 0<min(values)<1000:
+        return dict(date=period,nav=values.pop(),url=url)
+    if values:
+        raise ValueError('ambiguous tagged NAV')
