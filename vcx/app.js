@@ -7,10 +7,18 @@ const version = '20261214';
 // BEGIN VCX SNAPSHOT
 const snapshot = {
   "session": "2026-12-11",
-  "prices": {"VCX": 14.75, "ANT": 121.64, "SPCX": 144.76},
-  "fundReview": null,
-  "companyReview": null,
-  "official": {"date": "2026-09-30", "nav": 22.33, "url": "https://www.sec.gov/Archives/edgar/data/1867090/000199937126026416/vcx-ncsrs_093026.htm"},
+  "prices": {
+    "VCX": 14.75,
+    "ANT": 121.64,
+    "SPCX": 144.76
+  },
+  "fundReview": "2026-12-14",
+  "companyReview": "2026-12-14",
+  "official": {
+    "date": "2026-09-30",
+    "nav": 22.33,
+    "url": "https://www.sec.gov/Archives/edgar/data/1867090/000199937126026416/vcx-ncsrs_093026.htm"
+  },
   "marks": {},
   "updates": []
 };
