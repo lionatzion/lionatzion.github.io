@@ -1,6 +1,7 @@
 """Run on GitHub Ubuntu. Public data only. Dates and sessions use New York time."""
 import collections, datetime as dt, html, json, os, re
 import shutil, subprocess, sys, time, urllib.parse, urllib.request
+import reports, financing
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -11,8 +12,8 @@ ROOT = Path(__file__).resolve().parents[2]
 APP = ROOT / "vcx/app.js"
 PAT = re.compile(r'(?<=const snapshot = )\{.*?\}(?=;\n// END VCX SNAPSHOT)', re.S)
 SYMBOLS = {"VCX":"nyse", "ANT":"nasdaq", "SPCX":"nasdaq"}
-FUND = 'https://fundrise.com/innovation-fund'
-SEC = 'https://data.sec.gov/'
+FUND = reports.FUND
+SEC_DATA = Path(os.environ.get('RUNNER_TEMP','/tmp'))/'vcx-sec'
 CIK = '0001867090'
 SUMMARY = []
 ISSUES = []
@@ -141,7 +142,7 @@ def quotes(date,old):
     return result
 
 def filings(today,old):
-    data=json.loads(get(SEC+'submissions/CIK'+CIK+'.json'))
+    data=json.loads((SEC_DATA/'submissions.json').read_text())
     check(int(data['cik'])==int(CIK),'wrong CIK')
     rows=data['filings']['recent']
     check(rows['filingDate'],'empty SEC index')
@@ -184,18 +185,7 @@ def fund_page():
     return content
 
 def fund_nav(content,today):
-    # Only accept an explicitly dated per-share figure on the official fund page.
-    found=set()
-    pattern=r'(?:NAV|net asset value) per share (?:as of |on )([A-Z][a-z]+ \d{1,2}, 20\d\d)(?: was| is|:)? \$(\d{1,3}\.\d\d)\b'
-    for date,value in re.findall(pattern,content,re.I):
-        d=dt.datetime.strptime(date,'%B %d, %Y').date()
-        if d<=today and float(value)>0:
-            found.add((str(d),float(value)))
-    if not found:
-        return None
-    date,value=max(found)
-    check(sum(k==date for k,_ in found)==1,'conflicting values')
-    return {'date':date,'nav':value,'url':FUND}
+    return reports.notice('VCX '+content,today)
 
 def rss(query,since):
     params=urllib.parse.urlencode({'q':query+' after:'+since,'hl':'en-US','gl':'US','ceid':'US:en'})
@@ -220,7 +210,18 @@ def review(state,today):
     direct=index
     if not index:
         index=attempt('Filing index',lambda:mirror(today,since))
-    fact=attempt('SEC XBRL',lambda:nav_fact(json.loads(get(SEC+'api/xbrl/companyfacts/CIK'+CIK+'.json')),today))
+    fact=attempt('SEC XBRL',lambda:nav_fact(json.loads((SEC_DATA/'facts.json').read_text()),today))
+    if fact:
+        log(f"- [SEC structured NAV]({fact['url']}) · {fact['date']} · ${fact['nav']:.2f}")
+    documents=[]
+    if (SEC_DATA/'notices.json').exists():
+        for item in json.loads((SEC_DATA/'notices.json').read_text()):
+            content=plain(re.sub(r'<(script|style|ix:header)\b.*?</\1>',' ',item['body'],flags=re.S|re.I))
+            observation=attempt('SEC NAV notice',lambda:reports.notice(content,dt.date.fromisoformat(item['date']),item['url']))
+            if observation:
+                documents.append(observation)
+                log(f"- [SEC report]({item['url']}) · {observation['date']} NAV ${observation['nav']:.2f}")
+    pdf=attempt('Fundrise reports',lambda:reports.reports(today,attempt,log))
     page=attempt('Fundrise investor page',fund_page)
     reported=attempt('Fundrise NAV',lambda:fund_nav(page,today)) if page else None
     leads=attempt('Fund disclosure news',lambda:rss('("Fundrise Innovation Fund" OR "Fundrise VCX") (NAV OR "net asset value" OR holdings)',since))
@@ -228,16 +229,23 @@ def review(state,today):
         log(row)
     state['coverage']={
         'secIndex': bool(direct), 'secondaryIndex': bool(index and not direct),
+        'fundReport':pdf, 'secNav':fact, 'secNotice':bool(documents),
         'secFacts': bool(fact), 'fundPage': bool(page), 'fundNews': leads is not None,
         'attempt': str(today)
     }
-    if (index or fact) and (page or leads is not None):
+    if (index or fact or documents) and (pdf or page or leads is not None):
         state['fundReview']=str(today)
     else:
         warn('Incomplete fund scan. Retained prior scan date.')
-    if not direct or not page:
+    if not direct or not (pdf or page):
         print('::warning::Partial coverage of Fundrise or EDGAR. See run summary.')
-    options=[x for x in (fact,reported) if x and x['date']>=state['official']['date']]
+    if not (fact or pdf or reported or documents):
+        warn('No dated NAV source was accessible. Retained last verified figure.')
+    options=[x for x in (fact,pdf,reported,*documents) if x and x['date']>=state['official']['date']]
+    for option in options:
+        if len({x['nav'] for x in options if x['date']==option['date']})>1:
+            warn('Official sources conflict on '+option['date'])
+            break
     if options:
         latest=max(options,key=lambda x:x['date'])
         if any(x['date']==latest['date'] and x['nav']!=latest['nav'] for x in options+[state['official']]):
@@ -245,6 +253,8 @@ def review(state,today):
         elif latest['date']>state['official']['date']:
             state['official']=latest
             log(f"New reported NAV {latest['date']} at ${latest['nav']}. Holdings remain separate.")
+    log('### Dated company financing disclosures')
+    financing.update(state,today,get,attempt,log,warn)
     log('### Valuation leads for review')
     start=(dt.date.fromisoformat(state['companyReview'] or '2026-12-11')-DAY).isoformat()
     complete=True

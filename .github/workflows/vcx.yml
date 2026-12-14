@@ -25,6 +25,12 @@ jobs:
           persist-credentials: false
       - name: Check trading calendar and source parsers
         run: python3 .github/vcx/test_refresh.py
+      - name: Retrieve SEC disclosures with a declared contact
+        env:
+          SEC_CONTACT_EMAIL: ${{ secrets.SEC_CONTACT_EMAIL }}
+        run: python3 -I .github/vcx/sec.py
+      - name: Install verified PDF reader
+        run: python3 -m pip install --only-binary=:all: --require-hashes -r .github/vcx/requirements.txt
       - name: Verify closes and check disclosures
         id: scan
         run: python3 .github/vcx/refresh.py --apply

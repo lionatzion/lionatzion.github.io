@@ -72,6 +72,13 @@ const signed = x => Math.abs(x)<1e-10?'$0.00':(x>0?'+':'')+dollar(x);
 const pct = x => x.toFixed(1)+'%';
 const presets = [...document.querySelectorAll('[data-key]')];
 const actions = [$('share'),$('copy'),$('csv')];
+const names={oai:'OpenAI',db:'Databricks',ramp:'Ramp',anduril:'Anduril',flock:'Flock Safety',shield:'Shield AI'};
+function evidenceLink(container,label,url){
+ const a=document.createElement('a');
+ if(new URL(url).protocol==='https:') a.href=url;
+ a.textContent=label;
+ container.append(a);
+}
 function showSnapshot(){
  const {session,prices,fundReview,companyReview,official,updates}=snapshot;
  $('closeDate').textContent='Closing prices · '+dateLabel(session);
@@ -83,15 +90,42 @@ function showSnapshot(){
    if(coverage.secIndex) list.push('SEC filings');
    if(coverage.secondaryIndex) list.push('secondary filing index');
    if(coverage.secFacts) list.push('SEC structured NAV data');
-   if(coverage.fundPage) list.push('Fundrise website');
+   if(coverage.fundPage) list.push('Fundrise investor page');
+   if(coverage.fundReport) list.push('Fundrise shareholder report');
+   if(coverage.secNotice) list.push('SEC filing text');
    if(coverage.fundNews) list.push('fund news');
    if(coverage.companyNews) list.push('portfolio news');
    const status=document.createElement('p');
    status.textContent='Sources reached on '+dateLabel(coverage.attempt)+' · '+(list.join(', ')||'No current data')+'.';
-   if(!coverage.secFacts && !coverage.fundPage){
+   if(!coverage.secFacts && !coverage.fundReport && !coverage.secNotice && !coverage.fundPage){
      status.textContent+=' The direct NAV sources were unavailable. The reported NAV remains at its last verified date.';
    }
    $('coverage').append(status);
+   const proof=document.createElement('p');
+   proof.append('Reported NAV · ');
+   evidenceLink(proof,dateLabel(official.date)+' at '+dollar(official.nav),official.url);
+   for(const [label,fact] of [['SEC data',coverage.secNav],['Fundrise report',coverage.fundReport]]){
+     if(!fact)continue;
+     proof.append(' · ');
+     evidenceLink(proof,label+' ('+dateLabel(fact.date)+', '+dollar(fact.nav)+')',fact.url);
+   }
+   $('coverage').append(proof);
+ }
+ if($('financings')){
+   for(const [id,name] of Object.entries(names)){
+     const f=snapshot.financings?.[id];
+     const row=$('financings').insertRow();
+     row.insertCell().textContent=name;
+     if(!f){
+       const empty=row.insertCell();
+       empty.colSpan=3;
+       empty.textContent='No qualifying release verified';
+       continue;
+     }
+     evidenceLink(row.insertCell(),f.date,f.url);
+     row.insertCell().textContent='$'+f.value+'B';
+     row.insertCell().textContent=f.announced?'Announced only':snapshot.marks[id]===f.value?'Default input':id==='db'&&f.value===190?'Baseline':'Reference only';
+   }
  }
  $('reported').textContent=dollar(official.nav);
  $('reportedDate').textContent=dateLabel(official.date);
@@ -99,6 +133,10 @@ function showSnapshot(){
  $('antClose').textContent=dollar(prices.ANT);
  $('spcxClose').textContent=dollar(prices.SPCX);
  const entries=[...updates];
+ for(const [id,value] of Object.entries(snapshot.marks)){
+   const f=snapshot.financings?.[id];
+   if(f) entries.push({date:f.date,text:names[id]+' announced a $'+value+'B valuation. The latest close scenario uses it as an assumption.'+(id==='ramp'?' The September carrying value may already reflect part of this change. Set Ramp to $44B to remove the uplift.':''),url:f.url});
+ }
  if(official.date>'2026-09-30') entries.unshift({date:official.date,text:'Fundrise reported NAV of '+dollar(official.nav)+'. The model continues to use September holdings pending reconciliation.',url:official.url});
  if(entries.length){
    $('news').hidden=false;
@@ -222,6 +260,7 @@ function download(){
   [],['Holding','September USD M','Change USD M','Change USD per share','Reference price or USD B'],
   ...rows.map(([n,p,d],i)=>[n,p??'',d,d/shares,positions[i]?.[3]??'']),
   ['Total change','',delta,delta/shares],[],['Discount percent','Implied USD','Change percent'],...prices,
+  [],['Company','Release date','Issuer valuation USD B','Applied to default','Source'],...Object.entries(snapshot.financings||{}).map(([id,f])=>[names[id],f.date,f.value,snapshot.marks[id]===f.value?'Yes':'No',f.url]),
   [],['Hypothetical only. See methodology and source links at',home+'#sources']
  ];
  const csv=data.map(row=>row.map(x=>'"'+String(x).replaceAll('"','""')+'"').join(',')).join('\r\n');
