@@ -20,7 +20,16 @@ const snapshot = {
     "url": "https://www.sec.gov/Archives/edgar/data/1867090/000199937126026416/vcx-ncsrs_093026.htm"
   },
   "marks": {},
-  "updates": []
+  "updates": [],
+  "coverage": {
+    "secIndex": false,
+    "secondaryIndex": true,
+    "secFacts": false,
+    "fundPage": false,
+    "fundNews": true,
+    "attempt": "2026-12-14",
+    "companyNews": true
+  }
 };
 // END VCX SNAPSHOT
 function dateLabel(iso,year=true){
