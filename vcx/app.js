@@ -3,10 +3,26 @@ const $ = id => document.getElementById(id);
 const home = 'https://lionatzion.github.io/vcx/';
 const shares = 36.24738, assets = 809.49866689; // millions
 const version = '20261214';
+// The daily job replaces only the JSON object between these markers.
+// BEGIN VCX SNAPSHOT
+const snapshot = {
+  "session": "2026-12-11",
+  "prices": {"VCX": 14.75, "ANT": 121.64, "SPCX": 144.76},
+  "fundReview": null,
+  "companyReview": null,
+  "official": {"date": "2026-09-30", "nav": 22.33, "url": "https://www.sec.gov/Archives/edgar/data/1867090/000199937126026416/vcx-ncsrs_093026.htm"},
+  "marks": {},
+  "updates": []
+};
+// END VCX SNAPSHOT
+function dateLabel(iso,year=true){
+ return new Date(iso+'T12:00:00Z').toLocaleDateString('en-US',{month:'long',day:'numeric',year:year?'numeric':undefined,timeZone:'UTC'});
+}
+const closeDay=dateLabel(snapshot.session,false);
 const fields = [
- ['price','VCX price ($)',14.75,.01,1000,'December 11 close'],
- ['ant','Anthropic ($/share)',121.64,0,1000,'Assumed reference $58.90095'],
- ['spcx','SpaceX ($/share)',144.76,0,1000,'September close $150.86'],
+ ['price','VCX price ($)',snapshot.prices.VCX,.01,1000,closeDay+" default close"],
+ ['ant','Anthropic ($/share)',snapshot.prices.ANT,0,1000,'Assumed reference $58.90095'],
+ ['spcx','SpaceX ($/share)',snapshot.prices.SPCX,0,1000,'September close $150.86'],
  ['oai','OpenAI ($B)',1250,0,10000,'Reference $852B'],
  ['db','Databricks ($B)',190,0,2000,'Reference $190B'],
  ['ramp','Ramp ($B)',44,0,1000,'Reference $44B'],
@@ -16,11 +32,15 @@ const fields = [
  ['flock','Flock impairment (%)',0,0,100,'Loss on $24.18M'],
  ['other','Other change ($M)',0,-800,1000,'Signed net adjustment']
 ];
+for(const field of fields){
+ if(['oai','db','ramp','anduril'].includes(field[0]) && Object.hasOwn(snapshot.marks,field[0])) field[2]=snapshot.marks[field[0]];
+}
+const flatPrivate={oai:852,db:190,ramp:44,anduril:90};
 const cases = {
- base:['December 11 model',{},'Uses December 11 closes and assumes OpenAI at $1.25T. Other private holdings stay flat.'],
- flat:['No OpenAI uplift',{oai:852},'Only the two public holdings change. OpenAI stays at $852B.'],
- expanded:['Expanded financing',{db:232,ramp:60,other:6.5245284},'Adds Databricks at $232B, Ramp at $60B and a hypothetical $6.52M Shield AI gain under Other change.'],
- sept:['September NAV',{ant:58.90095,spcx:150.86,oai:852},'Resets all holdings to September values. The comparison price remains the December 11 VCX close.']
+ base:[closeDay+' model',{},'Uses '+closeDay+' closes and the private valuation inputs below.'],
+ flat:['No OpenAI uplift',{oai:852},'OpenAI stays at $852B. Other inputs use the closing model.'],
+ expanded:['Expanded financing',{oai:1250,anduril:90,db:232,ramp:60,other:6.5245284},'December 2026 illustration with OpenAI at $1.25T, Databricks at $232B, Ramp at $60B and a hypothetical $6.52M Shield AI gain under Other change.'],
+ sept:['September NAV',{ant:58.90095,spcx:150.86,...flatPrivate},'Resets all holdings to September values. The comparison price uses the '+closeDay+' VCX close.']
 };
 const positions = [
  ['Anthropic',173.628474,'ant',58.90095,'antHair'],
@@ -35,6 +55,36 @@ const signed = x => Math.abs(x)<1e-10?'$0.00':(x>0?'+':'')+dollar(x);
 const pct = x => x.toFixed(1)+'%';
 const presets = [...document.querySelectorAll('[data-key]')];
 const actions = [$('share'),$('copy'),$('csv')];
+function showSnapshot(){
+ const {session,prices,fundReview,companyReview,official,updates}=snapshot;
+ $('closeDate').textContent='Closing prices · '+dateLabel(session);
+ $('marketDate').textContent=dateLabel(session);
+ $('reviewDate').textContent=[['Fund disclosures',fundReview],['Company valuations',companyReview]].filter(([,date])=>date).map(([label,date])=>label+' checked '+dateLabel(date)).join(' · ')||'Holdings as of September 30, 2026';
+ $('reported').textContent=dollar(official.nav);
+ $('reportedDate').textContent=dateLabel(official.date);
+ $('vcxClose').textContent=dollar(prices.VCX);
+ $('antClose').textContent=dollar(prices.ANT);
+ $('spcxClose').textContent=dollar(prices.SPCX);
+ const entries=[...updates];
+ if(official.date>'2026-09-30') entries.unshift({date:official.date,text:'Fundrise reported NAV of '+dollar(official.nav)+'. The model continues to use September holdings pending reconciliation.',url:official.url});
+ if(entries.length){
+   $('news').hidden=false;
+   const heading=document.createElement('h2');
+   heading.textContent='Fund and portfolio updates';
+   $('news').append(heading);
+   for(const item of entries){
+     const p=document.createElement('p'), a=document.createElement('a');
+     p.textContent=dateLabel(item.date)+' · '+item.text+' ';
+     if(new URL(item.url).protocol==='https:'){
+       a.href=item.url;
+       a.textContent='Source';
+       p.append(a);
+     }
+     $('news').append(p);
+   }
+ }
+}
+showSnapshot();
 let current;
 function model(v){
  const rows = positions.map(([name,value,id,ref,hair])=>{
@@ -109,7 +159,7 @@ function loadScenario(){
    return !raw||!/^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(raw)||Number(raw)<min||Number(raw)>max;
  })){
    reset('base');
-   $('status').textContent='Invalid or outdated link. Showing December 11 defaults.';
+   $('status').textContent='Invalid or outdated link. Showing the closing model.';
    return;
  }
  fields.forEach(([id])=>$(id).value=Number(q.get(id)));
@@ -132,8 +182,8 @@ async function copyText(value,message){
 function download(){
  const {v,rows,net,nav,discount,prices,delta}=current;
  const data=[
-  ['VCX independent scenario','2026-12-14'],['Holdings date','2026-09-30'],['Default price date','2026-12-11'],
-  ['Scenario link',link(v)],['Baseline net assets USD M',assets],['Shares',36247380],['Reported NAV USD',22.33],
+  ['VCX independent scenario','2026-12-14'],['Holdings date','2026-09-30'],['Default price date',snapshot.session],['Reported NAV date',snapshot.official.date],
+  ['Scenario link',link(v)],['Baseline net assets USD M',assets],['Shares',36247380],['Reported NAV USD',snapshot.official.nav],['Reported NAV source',snapshot.official.url],
   ['Scenario NAV USD',nav],['Scenario assets USD M',net],['Discount percent (negative is premium)',discount??'N/A'],
   [],['Input','Value'],...fields.map(([id,label])=>[label,v[id]]),
   [],['Holding','September USD M','Change USD M','Change USD per share','Reference price or USD B'],
@@ -144,7 +194,7 @@ function download(){
  const csv=data.map(row=>row.map(x=>'"'+String(x).replaceAll('"','""')+'"').join(',')).join('\r\n');
  const a=document.createElement('a');
  a.href=URL.createObjectURL(new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'}));
- a.download='VCX-scenario-2026-12-14.csv';
+ a.download='VCX-scenario-'+snapshot.session+'.csv';
  a.click();
  setTimeout(()=>URL.revokeObjectURL(a.href),30000);
 }
@@ -170,7 +220,7 @@ $('share').onclick=()=>copyText(link(current.v),'Scenario link copied.');
 $('copy').onclick=()=>{
  const {v,nav,discount}=current;
  const gap=discount===null?'Discount unavailable':pct(Math.abs(discount))+(discount<0?' premium':' discount');
- copyText('VCX | Hypothetical NAV '+dollar(nav)+' per share · '+gap+' at '+dollar(v.price)+'\nIndependent scenario based on September 30, 2026 holdings. Model dated December 14, 2026.\n'+link(v),'Results and link copied.');
+ copyText('VCX | Hypothetical NAV '+dollar(nav)+' per share · '+gap+' at '+dollar(v.price)+'\nIndependent scenario based on September 30, 2026 holdings. Default closes from '+dateLabel(snapshot.session)+'.\n'+link(v),'Results and link copied.');
 };
 $('csv').onclick=download;
 function route(){

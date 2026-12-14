@@ -20,24 +20,25 @@
 </head><body>
 <main>
 <header><div><b class="badge">VCX</b> NYSE &nbsp; / &nbsp; Independent research</div><a href="#sources">Method &amp; sources ↓</a></header>
-<div class="intro"><div><h1>VCX NAV calculator</h1><p>Fundrise Innovation Fund · Scenario analysis</p></div><div class="date">Updated December 14, 2026<br>Closing prices from December 11, 2026</div></div>
+<div class="intro"><div><h1>VCX NAV calculator</h1><p>Fundrise Innovation Fund · Scenario analysis</p></div><div class="date"><div id="closeDate">Loading closing prices…</div><div id="reviewDate"></div></div></div>
 <noscript>Enable JavaScript to calculate and share a scenario.</noscript>
 <section class="hero">
-<div class="barline"><b id="mode">December 11 model</b><span>Hypothetical · No live feed</span></div>
+<div class="barline"><b id="mode">Closing model</b><span>Hypothetical · End of day</span></div>
 <div class="metrics" aria-live="polite">
 <div>Scenario NAV<strong id="nav">…</strong><small>Per share</small></div>
 <div><span id="kind">Discount to NAV</span><strong id="gap">…</strong><small id="at"></small></div>
 <div>Net assets<strong id="assets">…</strong><small>Fixed share count</small></div>
-<div>Reported NAV<strong>$22.33</strong><small>September 30, 2026</small></div>
+<div>Reported NAV<strong id="reported">$22.33</strong><small id="reportedDate">September 30, 2026</small></div>
 </div>
 <div class="actions"><button id="share">Share scenario</button><button id="copy">Copy results</button><button id="csv">Download CSV</button><span id="status" role="status"></span></div>
 <textarea readonly hidden id="fallback" aria-label="Copy text manually"></textarea>
 </section>
 <p class="notice">Independent estimate using September holdings and assumed conversion prices. This tool has no affiliation with Fundrise. <a href="#sources">Review assumptions</a></p>
+<div id="news" hidden class="panel"></div>
 <div class="grid">
 <section class="panel inputs"><h2>Valuation inputs</h2>
 <p>Choose a starting point or edit any value. Each preset resets all inputs.</p>
-<div id="presets"><button data-key="base">December 11</button><button data-key="flat">No OpenAI uplift</button><button data-key="expanded">Expanded financing</button><button data-key="sept">September NAV</button></div>
+<div id="presets"><button data-key="base">Latest close</button><button data-key="flat">No OpenAI uplift</button><button data-key="expanded">Expanded financing</button><button data-key="sept">September NAV</button></div>
 <p id="explain"></p>
 <div id="fields"></div>
 </section>
@@ -62,8 +63,8 @@
 <li><b>Ramp</b> totals $36.987960M across three securities. <b>Flock Group</b> totals $24.179907M across four. The expanded case adds an illustrative $6.5245284M for Shield AI under other adjustments. Its reported holding was $5.100135M. The added gain is hypothetical.</li>
 </ul>
 <h3>Public prices and conversion assumptions</h3>
-<p>December 11, 2026 closes were <a href="https://stockanalysis.com/stocks/vcx/history/">VCX $14.75</a>, <a href="https://investor.anthropic.com/stock-quote/stock-quote/default.aspx">ANT $121.64</a> and <a href="https://stockanalysis.com/stocks/spcx/history/">SPCX $144.76</a>. The model uses <a href="https://www.sec.gov/Archives/edgar/data/2130357/000162828026072953/anthropicpbc-fwpauswrapcap.htm">an Anthropic issue price of $58.90095</a> and <a href="https://finance.yahoo.com/quote/SPCX/history/?period1=1782691200&amp;period2=1790899200">the September 30 SpaceX close of $150.86</a> as proxies. The prices paid or implied by each vehicle may differ substantially. The Anthropic proxy has a large influence on the result.</p>
-<h3>Private valuation assumptions</h3>
+<p><span id="marketDate"></span> closes were <a href="https://stockanalysis.com/stocks/vcx/history/">VCX <span id="vcxClose"></span></a>, <a href="https://investor.anthropic.com/stock-quote/stock-quote/default.aspx">ANT <span id="antClose"></span></a> and <a href="https://stockanalysis.com/stocks/spcx/history/">SPCX <span id="spcxClose"></span></a>. The model uses <a href="https://www.sec.gov/Archives/edgar/data/2130357/000162828026072953/anthropicpbc-fwpauswrapcap.htm">an Anthropic issue price of $58.90095</a> and <a href="https://finance.yahoo.com/quote/SPCX/history/?period1=1782691200&amp;period2=1790899200">the September 30 SpaceX close of $150.86</a> as proxies. The prices paid or implied by each vehicle may differ substantially. The Anthropic proxy has a large influence on the result.</p>
+<h3>Original private valuation assumptions</h3><p>These December 2026 assumptions explain the starting model. Any later valuation updates appear above the inputs.</p>
 <ul>
 <li><b>OpenAI</b> moves from <a href="https://openai.com/index/accelerating-the-next-phase-ai/">$852B post-money</a> to a <a href="https://www.bloomberg.com/news/articles/2026-11-06/openai-completes-11-billion-portion-of-funding-at-1-25-trillion-value">reported $1.25T financing value</a>. Select No OpenAI uplift to remove this change.</li>
 <li><b>Databricks</b> uses the <a href="https://www.databricks.com/company/newsroom/press-releases/databricks-grows-80-yoy-surpasses-7b-revenue-run-rate-scales">$190B financing</a>. Expanded financing uses <a href="https://www.bloomberg.com/news/articles/2026-12-02/databricks-in-talks-for-232-billion-value-with-new-funding">$232B from reported pre-money discussions</a>. The valuation bases may differ.</li>
