@@ -31,9 +31,13 @@ const snapshot = {
       "nav": 22.33,
       "url": "https://fundrise.com/documents/innovation-fund/semi-annual-report/2027"
     },
-    "secNav": null,
+    "secNav": {
+      "date": "2026-09-30",
+      "nav": 22.33,
+      "url": "https://www.sec.gov/Archives/edgar/data/1867090/000199937126026416/vcx-ncsrs_093026.htm"
+    },
     "secNotice": true,
-    "secFacts": false,
+    "secFacts": true,
     "fundPage": false,
     "fundNews": true,
     "attempt": "2026-12-14",
