@@ -19,16 +19,66 @@ const snapshot = {
     "nav": 22.33,
     "url": "https://www.sec.gov/Archives/edgar/data/1867090/000199937126026416/vcx-ncsrs_093026.htm"
   },
-  "marks": {},
+  "marks": {
+    "ramp": 60.0
+  },
   "updates": [],
   "coverage": {
-    "secIndex": false,
-    "secondaryIndex": true,
+    "secIndex": true,
+    "secondaryIndex": false,
+    "fundReport": {
+      "date": "2026-09-30",
+      "nav": 22.33,
+      "url": "https://fundrise.com/documents/innovation-fund/semi-annual-report/2027"
+    },
+    "secNav": null,
+    "secNotice": true,
     "secFacts": false,
     "fundPage": false,
     "fundNews": true,
     "attempt": "2026-12-14",
+    "issuerIndexes": [
+      "oai",
+      "db",
+      "ramp",
+      "anduril",
+      "flock",
+      "shield"
+    ],
     "companyNews": true
+  },
+  "financings": {
+    "oai": {
+      "date": "2026-03-31",
+      "value": 852.0,
+      "url": "https://openai.com/index/accelerating-the-next-phase-ai"
+    },
+    "db": {
+      "date": "2026-08-13",
+      "value": 190.0,
+      "url": "https://www.databricks.com/company/newsroom/press-releases/databricks-grows-80-yoy-surpasses-7b-revenue-run-rate-scales"
+    },
+    "ramp": {
+      "date": "2026-10-15",
+      "value": 60.0,
+      "url": "https://www.prnewswire.com/news-releases/ramp-reaches-60-billion-valuation-as-annualized-revenue-tops-2-billion-302909315.html"
+    },
+    "anduril": {
+      "date": "2026-05-13",
+      "value": 61.0,
+      "url": "https://www.anduril.com/news/anduril-announces-usd5b-series-h-raise"
+    },
+    "flock": {
+      "date": "2025-03-13",
+      "value": 7.5,
+      "url": "https://www.flocksafety.com/blog/flock-safety-secures-major-funding"
+    },
+    "shield": {
+      "date": "2026-11-05",
+      "value": 28.8,
+      "url": "https://shield.ai/shield-to-acquire-echodyne-in-a-transaction-valued-at-5-3-billion-and-raise-2-5-billion-at-a-28-8-billion-valuation/",
+      "announced": true
+    }
   }
 };
 // END VCX SNAPSHOT
