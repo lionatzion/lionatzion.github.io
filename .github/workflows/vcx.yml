@@ -1,0 +1,64 @@
+name: VCX daily close
+on:
+  schedule:
+    - cron: '37 17 * * 1-5'
+      timezone: America/New_York
+  workflow_dispatch:
+
+concurrency:
+  group: vcx-publication
+  cancel-in-progress: false
+permissions:
+  contents: read
+
+jobs:
+  refresh:
+    if: github.ref == 'refs/heads/main' && github.repository == 'lionatzion/lionatzion.github.io'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: write
+      pages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check trading calendar and source parsers
+        run: python3 .github/vcx/test_refresh.py
+      - name: Verify closes and check disclosures
+        id: scan
+        run: python3 .github/vcx/refresh.py --apply
+      - name: Validate the rendered calculator
+        run: |
+          node --check vcx/app.js
+          python3 .github/vcx/check.py
+      - name: Publish only the validated calculator snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          test "$(gh api "$repo/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          if ! git diff --quiet -- vcx/app.js; then
+            jq -n --arg sha "$(git rev-parse HEAD:vcx/app.js)" --arg content "$(base64 -w0 vcx/app.js)" \
+              '{message:"Refresh VCX closing data and disclosure checks",branch:"main",sha:$sha,content:$content}' |
+              gh api -X PUT "$repo/contents/vcx/app.js" --input - --jq .commit.html_url
+            gh api -X POST "$repo/pages/builds" --jq .status
+          fi
+      - name: Verify public deployment
+        run: |
+          set -euo pipefail
+          for i in {1..24}; do
+            if curl -fsS --max-time 12 "https://lionatzion.github.io/vcx/app.js?check=$GITHUB_RUN_ID-$i" -o "$RUNNER_TEMP/live.js" &&
+               cmp -s vcx/app.js "$RUNNER_TEMP/live.js"; then
+              echo 'Public calculator matches the validated snapshot.' >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1
+      - name: Flag unresolved source gaps
+        if: steps.scan.outputs.incomplete == 'true'
+        run: |
+          echo '::error::Incomplete source checks. See the job summary for retained data.'
+          exit 1

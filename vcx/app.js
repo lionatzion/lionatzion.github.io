@@ -59,7 +59,7 @@ function showSnapshot(){
  const {session,prices,fundReview,companyReview,official,updates}=snapshot;
  $('closeDate').textContent='Closing prices · '+dateLabel(session);
  $('marketDate').textContent=dateLabel(session);
- $('reviewDate').textContent=[['Fund disclosures',fundReview],['Company valuations',companyReview]].filter(([,date])=>date).map(([label,date])=>label+' checked '+dateLabel(date)).join(' · ')||'Holdings as of September 30, 2026';
+ $('reviewDate').textContent=[['Filing search',fundReview],['Valuation news',companyReview]].filter(([,date])=>date).map(([label,date])=>label+' checked '+dateLabel(date)).join(' · ')||'Holdings as of September 30, 2026';
  $('reported').textContent=dollar(official.nav);
  $('reportedDate').textContent=dateLabel(official.date);
  $('vcxClose').textContent=dollar(prices.VCX);

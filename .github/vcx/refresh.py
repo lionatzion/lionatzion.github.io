@@ -1,0 +1,291 @@
+"""Run on GitHub Ubuntu. Public data only. Dates and sessions use New York time."""
+import collections, datetime as dt, html, json, os, re
+import shutil, subprocess, sys, time, urllib.parse, urllib.request
+import xml.etree.ElementTree as ET
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+NY = ZoneInfo("America/New_York")
+DAY = dt.timedelta(days=1)
+ROOT = Path(__file__).resolve().parents[2]
+APP = ROOT / "vcx/app.js"
+PAT = re.compile(r'(?<=const snapshot = )\{.*?\}(?=;\n// END VCX SNAPSHOT)', re.S)
+SYMBOLS = {"VCX":"nyse", "ANT":"nasdaq", "SPCX":"nasdaq"}
+FUND = 'https://fundrise.com/innovation-fund'
+SEC = 'https://data.sec.gov/'
+CIK = '0001867090'
+SUMMARY = []
+ISSUES = []
+
+def check(value, message):
+    if not value:
+        raise ValueError(message)
+
+def log(message):
+    print(message, flush=True)
+    SUMMARY.append(message)
+
+def warn(message):
+    ISSUES.append(message)
+    print('::warning::' + message)
+    SUMMARY.append('**Attention** ' + message)
+
+def get(url):
+    request = urllib.request.Request(url, headers={
+        'User-Agent':'VCX Research Monitor/1.0 (https://github.com/lionatzion/lionatzion.github.io/issues)',
+        'Accept':'*/*'})
+    with urllib.request.urlopen(request,timeout=18) as response:
+        return response.read(12_000_000).decode('utf-8','replace')
+
+def attempt(label, fn):
+    try:
+        return fn()
+    except Exception as e:
+        log(f'- {label} unavailable ({type(e).__name__}, {getattr(e,"code","unreadable response")})')
+        return None
+
+def easter(year):
+    a=year%19
+    b,c=divmod(year,100)
+    d,e=divmod(b,4)
+    h=(19*a+b-d-(b-(b+8)//25+1)//3+15)%30
+    i,k=divmod(c,4)
+    l=(32+2*e+2*i-h-k)%7
+    m=(a+11*h+22*l)//451
+    month,day=divmod(h+l-7*m+114,31)
+    return dt.date(year,month,day+1)
+
+def trading(d):
+    if d.weekday()>=5:
+        return False
+    def observed(month,day):
+        x=dt.date(d.year,month,day)
+        return x+DAY*{5:-1,6:1}.get(x.weekday(),0)
+    holidays={easter(d.year)-2*DAY,observed(6,19),observed(7,4),observed(12,25)}
+    if d.month==1 and (d.day==1 or (d.day==2 and d.weekday()==0)):
+        return False
+    if d.weekday()==0 and ((d.month in (1,2) and 15<=d.day<=21) or
+                          (d.month==5 and d.day>=25) or (d.month==9 and d.day<=7)):
+        return False
+    return d not in holidays and not (d.month==11 and d.weekday()==3 and 22<=d.day<=28)
+
+def target(now, manual):
+    # Even short sessions get the same late check, well after the closing auction.
+    d=now.date()
+    if not manual:
+        if not trading(d):
+            return None
+        check(now.hour>=17,'Scheduled run before closing buffer')
+        return d
+    if now.hour<17:
+        d-=DAY
+    while not trading(d):
+        d-=DAY
+    return d
+
+def plain(s):
+    return ' '.join(html.unescape(re.sub(r'<[^>]+>',' ',s)).split())
+
+def history(body,symbol,date):
+    title=re.search(r'<title[^>]*>(.*?)</title>',body,re.I|re.S)
+    check(title and re.search(r'\b'+symbol+r'\b',plain(title[1])),'symbol mismatch')
+    dates={str(date),date.strftime('%b ')+str(date.day)+date.strftime(', %Y')}
+    header=False
+    for row in re.findall(r'<tr\b[^>]*>(.*?)</tr>',body,re.I|re.S):
+        cells=[plain(x) for x in re.findall(r'<t[dh]\b[^>]*>(.*?)</t[dh]>',row,re.S|re.I)]
+        if len(cells)<7:
+            continue
+        if cells[0].startswith('Date'):
+            header=cells[1:5]==['Open','High','Low','Close']
+            continue
+        if header and cells[0] in dates:
+            _,high,low,close=[float(x.replace(',','').replace('$','')) for x in cells[1:5]]
+            check(0<low<=close<=high and .01<=close<=1000,'bad OHLC')
+            check(any(re.fullmatch(r'[1-9][\d,]*',x) for x in cells[6:]),'missing volume')
+            return round(close,2)
+    raise ValueError('missing dated history')
+
+def yahoo(symbol,date,previous):
+    data=json.loads(get(f'https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?interval=1d&range=1mo&events=splits'))['chart']['result'][0]
+    check(data['meta']['symbol']==symbol and data['meta']['currency']=='USD','bad ticker')
+    for split in data.get('events',{}).get('splits',{}).values():
+        if previous<dt.datetime.fromtimestamp(split['date'],NY).date()<=date:
+            return 'split'
+    bars=data['indicators']['quote'][0]
+    for i,t in enumerate(data['timestamp']):
+        if dt.datetime.fromtimestamp(t,NY).date()==date:
+            close=bars['close'][i]
+            check(.01<=close<=1000 and bars['low'][i]<=close<=bars['high'][i] and bars['volume'][i]>0,'bad bar')
+            return round(close,2)
+    raise ValueError('missing session')
+
+def consensus(values):
+    check('split' not in values,'split detected')
+    count=collections.Counter(v for v in values if isinstance(v,(int,float)))
+    check(count and count.most_common(1)[0][1]>=2,'no consensus')
+    return count.most_common(1)[0][0]
+
+def quotes(date,old):
+    previous=dt.date.fromisoformat(old['session'])
+    check(date>=previous,'date regression')
+    result={}
+    for sym,exchange in SYMBOLS.items():
+        slug=sym.lower()
+        sources={'Stock Analysis':f'https://stockanalysis.com/stocks/{slug}/history/',
+                 'ChartExchange':f'https://chartexchange.com/symbol/{exchange}-{slug}/historical/'}
+        vals={k:attempt(sym+' '+k,lambda:history(get(url),sym,date)) for k,url in sources.items()}
+        vals['Yahoo Finance']=attempt(sym+' Yahoo Finance',lambda:yahoo(sym,date,previous))
+        log(f'- {sym} on {date} · '+', '.join(f'{k} {v}' for k,v in vals.items()))
+        result[sym]=consensus(vals.values())
+        check(.55<result[sym]/old['prices'][sym]<1.65,'large move, review corporate actions')
+    return result
+
+def filings(today,old):
+    data=json.loads(get(SEC+'submissions/CIK'+CIK+'.json'))
+    check(int(data['cik'])==int(CIK),'wrong CIK')
+    rows=data['filings']['recent']
+    check(rows['filingDate'],'empty SEC index')
+    for date,form,accession in zip(rows['filingDate'], rows['form'],rows['accessionNumber']):
+        if old<=date<=str(today) and re.fullmatch(r'\d{10}-\d{2}-\d{6}',accession):
+            link=f'https://www.sec.gov/Archives/edgar/data/1867090/{accession.replace("-","")}/{accession}-index.html'
+            log(f'- [{date} {form}]({link}) · review any share or holdings changes')
+    return True
+
+def mirror(today,old):
+    url='https://stockmarketwatch.com/stock/VCX/filings'
+    body=get(url)
+    check('/edgar/data/1867090/' in body,'wrong issuer')
+    rows=re.findall(r'(20\d\d-\d\d-\d\d) ([A-Za-z0-9/-]+) (\d{10}-\d{2}-\d{6}) SEC',plain(body))
+    check(rows,'no filings')
+    log(f'- [VCX filing index]({url}) · latest filing {rows[0][0]}')
+    for date,form,acc in rows:
+        if old<=date<=str(today):
+            log(f'- [{date} {form}](https://www.sec.gov/Archives/edgar/data/1867090/{acc}.txt) · check for changed NAV or holdings')
+    return True
+
+def nav_fact(data,today):
+    check(int(data['cik'])==int(CIK),'wrong issuer')
+    facts=data['facts']['us-gaap']['NetAssetValuePerShare']['units']['USD/shares']
+    eligible=[f for f in facts if f['form'].split('/')[0] in ('N-CSR','N-CSRS')
+              and f['end']<=f['filed']<=str(today) and re.fullmatch(r'\d{10}-\d{2}-\d{6}',f['accn'])]
+    f=max(eligible,key=lambda x:(x['end'],x['filed']))
+    check(len({x['val'] for x in eligible if (x['end'],x['filed'])==(f['end'],f['filed'])})==1,'ambiguous NAV')
+    check(0<f['val']<1000,'invalid NAV')
+    acc=f['accn']
+    return {'date':f['end'],'nav':f['val'],'url':f'https://www.sec.gov/Archives/edgar/data/1867090/{acc.replace("-","")}/{acc}-index.html'}
+
+def fund_page():
+    body=attempt("Fundrise HTML",lambda:get(FUND)) or ""
+    if len(body)<25000 and shutil.which('google-chrome'):
+        body=subprocess.run(['google-chrome','--headless','--disable-gpu','--virtual-time-budget=12000',
+                             '--dump-dom',FUND],capture_output=True,timeout=45,check=True).stdout.decode(errors='replace')
+    content=plain(re.sub(r'<(script|style)\b.*?</\1>',' ',body,flags=re.I|re.S))
+    check('VCX' in content and re.search('net asset value|\\bNAV\\b',content,re.I),'fund page unavailable')
+    return content
+
+def fund_nav(content,today):
+    # Only accept an explicitly dated per-share figure on the official fund page.
+    found=set()
+    pattern=r'(?:NAV|net asset value) per share (?:as of |on )([A-Z][a-z]+ \d{1,2}, 20\d\d)(?: was| is|:)? \$(\d{1,3}\.\d\d)\b'
+    for date,value in re.findall(pattern,content,re.I):
+        d=dt.datetime.strptime(date,'%B %d, %Y').date()
+        if d<=today and float(value)>0:
+            found.add((str(d),float(value)))
+    if not found:
+        return None
+    date,value=max(found)
+    check(sum(k==date for k,_ in found)==1,'conflicting values')
+    return {'date':date,'nav':value,'url':FUND}
+
+def rss(query,since):
+    params=urllib.parse.urlencode({'q':query+' after:'+since,'hl':'en-US','gl':'US','ceid':'US:en'})
+    url='https://news.google.com/rss/search?'+params
+    doc=ET.fromstring(get(url))
+    check(doc.find('channel/title') is not None,'unavailable news feed')
+    items=[]
+    for item in doc.findall('./channel/item'):
+        title=item.findtext('title','')
+        link=item.findtext('link','')
+        if not re.fullmatch(r'https://news\.google\.com/[A-Za-z0-9_/?&=.-]+',link):
+            continue
+        if re.search(r'valuation|funding|valued at|raises? |IPO|net asset value|\bNAV\b|secondary sale|stock split|financing|tender offer',title,re.I):
+            safe=re.sub(r'[^\w ,.$%:/+-]',' ',title)[:155]
+            items.append(f'- [{safe}]({link})')
+    return list(dict.fromkeys(items))
+
+def review(state,today):
+    since=(dt.date.fromisoformat(state['fundReview'] or '2026-12-11')-DAY).isoformat()
+    log('### Fundrise and EDGAR')
+    index=attempt('EDGAR submissions',lambda:filings(today,since))
+    direct=index
+    if not index:
+        index=attempt('Filing index',lambda:mirror(today,since))
+    fact=attempt('SEC XBRL',lambda:nav_fact(json.loads(get(SEC+'api/xbrl/companyfacts/CIK'+CIK+'.json')),today))
+    page=attempt('Fundrise investor page',fund_page)
+    reported=attempt('Fundrise NAV',lambda:fund_nav(page,today)) if page else None
+    leads=attempt('Fund disclosure news',lambda:rss('("Fundrise Innovation Fund" OR "Fundrise VCX") (NAV OR "net asset value" OR holdings)',since))
+    for row in (leads or [])[:10]:
+        log(row)
+    if (index or fact) and (page or leads is not None):
+        state['fundReview']=str(today)
+    else:
+        warn('Incomplete fund scan. Retained prior scan date.')
+    if not direct or not page:
+        print('::warning::Partial coverage of Fundrise or EDGAR. See run summary.')
+    options=[x for x in (fact,reported) if x and x['date']>=state['official']['date']]
+    if options:
+        latest=max(options,key=lambda x:x['date'])
+        if any(x['date']==latest['date'] and x['nav']!=latest['nav'] for x in options+[state['official']]):
+            warn('Conflicting reported NAV. Previous NAV retained.')
+        elif latest['date']>state['official']['date']:
+            state['official']=latest
+            log(f"New reported NAV {latest['date']} at ${latest['nav']}. Holdings remain separate.")
+    log('### Valuation leads for review')
+    start=(dt.date.fromisoformat(state['companyReview'] or '2026-12-11')-DAY).isoformat()
+    complete=True
+    for name in ['OpenAI','Databricks','Ramp fintech','Anduril','Flock Safety','Shield AI','Anthropic','SpaceX']:
+        query=f'"{name.split()[0] if name=="Ramp fintech" else name}" (valuation OR funding OR "stock split" OR financing OR IPO OR "tender offer")'
+        results=attempt(name,lambda:rss(query,start))
+        if results is None:
+            complete=False
+            continue
+        log(f'**{name}** · {len(results)} leads')
+        results.sort(key=lambda x: (not bool(re.search(r'valuation|valued at|raises? |stock split|tender offer',x,re.I)), -int('$' in x)))
+        for item in results[:5]:
+            log(item)
+        time.sleep(.4)
+    if complete:
+        state['companyReview']=str(today)
+    else:
+        warn('Incomplete company news scan. Retained prior scan date.')
+
+def run():
+    now=dt.datetime.now(NY)
+    date=target(now,os.getenv('GITHUB_EVENT_NAME')!='schedule')
+    if not date:
+        log('Exchange holiday. Skipping refresh.')
+        return
+    code=APP.read_text()
+    state=json.loads(PAT.search(code)[0])
+    log(f'## VCX · completed session {date}')
+    prices=attempt('Complete closing price set',lambda:quotes(date,state))
+    if prices:
+        state.update(session=str(date),prices=prices)
+    else:
+        warn('Price verification failed. All previous prices and their date retained.')
+    review(state,now.date())
+    candidate=PAT.sub(lambda _:json.dumps(state,indent=2,allow_nan=False),code,count=1)
+    if '--apply' in sys.argv and json.loads(PAT.search(code)[0])!=state:
+        APP.write_text(candidate)
+    log(f"Snapshot · {state['session']} · {state['prices']}")
+    if ISSUES and os.environ.get('GITHUB_OUTPUT'):
+        with open(os.environ['GITHUB_OUTPUT'],'a') as f:
+            print('incomplete=true',file=f)
+
+if __name__=='__main__':
+    try:
+        run()
+    finally:
+        if os.environ.get('GITHUB_STEP_SUMMARY'):
+            with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f:
+                print('\n\n'.join(SUMMARY),file=f)
