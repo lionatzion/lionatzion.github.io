@@ -40,3 +40,17 @@ Each version stores the paired filing links, share count, exact net assets, mode
 For later periods, two historical prices must agree on each relevant public holding's last trading close on or before the report date. Private references absorb dated assumptions and qualifying financing observations through the cutoff. Only later changes enter the default scenario. The December 2026 expanded illustration is retired at the next rollover. Per-company inputs are proxies and cannot establish the exact economic marks inside private investment vehicles.
 
 Run `python3 -m unittest discover -s .github/vcx` for reconciliation tests. The browser check also verifies the current baseline, current default and a historical scenario.
+
+## Independent Cloudflare backup
+
+The `vcx-close-backup` Worker uses one SQLite-backed Durable Object named `vcx`. Its alarm checks GitHub Pages at 6:12 p.m., 7:42 p.m., 10:42 p.m. and 6:42 a.m. the following day, Eastern time. It schedules the next wakeup before external requests. No cron slot or public HTTP route is required for normal operation.
+
+A matching session and completion date skip dispatch. Missing, unreadable or stale public data triggers the existing Recovery workflow on main. GitHub repeats its own checks before publication. The Worker never runs downloaded JavaScript or writes calculator inputs. The one-time installation probe deliberately dispatches even when current. Cloudflare logs record the action, target and next alarm.
+
+The private GitHub App installation is limited to this repository with Actions write and metadata read permissions. The signing key lives in the encrypted Worker secret `GH_APP`. Each dispatch requests a short-lived token limited to this repository. The SEC contact stays in GitHub Actions.
+
+Run `node --test .github/vcx/backup/test.mjs` to check the calendar, date gates and GitHub requests. From the backup folder, deploy with `npx wrangler deploy` to the existing Worker. Preserve its namespace, name and binding so the stored alarm survives updates. Only a fresh installation needs the temporary authenticated bootstrap entry point, a unique setup secret and an initial POST. Disable the route and remove the setup secret after verifying the alarm.
+
+The timer depends on Cloudflare availability and the account's shared Free quotas. Recovery still requires GitHub Actions, Pages and usable market data. Review the exchange calendar when NYSE rules change.
+
+For a direct health check, use an account-internal Durable Object binding to class `CloseClock` in script `vcx-close-backup`. Call `env.CLOCK.getByName('vcx').inspectClock()` for the next UTC alarm time and the last regular and test results. The production Worker exposes no HTTP handler.

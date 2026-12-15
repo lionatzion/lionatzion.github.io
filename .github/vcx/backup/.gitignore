@@ -1,0 +1,5 @@
+.wrangler/
+.dev.vars*
+.env*
+init.json
+*.pem
