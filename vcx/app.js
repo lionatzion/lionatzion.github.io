@@ -38,7 +38,7 @@ const snapshot = {
     "secNotice": true,
     "secFacts": true,
     "fundPage": false,
-    "fundNews": true,
+    "fundNews": false,
     "attempt": "2026-12-14",
     "issuerIndexes": [
       "oai",
@@ -48,7 +48,7 @@ const snapshot = {
       "flock",
       "shield"
     ],
-    "companyNews": true
+    "companyNews": false
   },
   "financings": {
     "oai": {
