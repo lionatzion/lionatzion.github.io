@@ -39,6 +39,18 @@ class Rollover(unittest.TestCase):
         (self.root/'portfolio.json').write_text(json.dumps(self.files))
         b.roll(self.state,self.root,lambda s,d:100,lambda msg:None,self.warnings.append)
         return self.state['baselines'][self.state['active']]
+    def test_lagging_bar(self):
+        import datetime as dt
+        from unittest.mock import patch
+        day=dt.date(2026,12,14)
+        stamp=dt.datetime(2026,12,14,16,tzinfo=refresh.NY).timestamp()
+        meta=dict(symbol='ANT',currency='USD',regularMarketTime=stamp+1,regularMarketPrice=123.21)
+        sample={'meta':meta,'timestamp':[stamp-23400],'indicators':{'quote':[dict(low=[117],high=[132],volume=[1000],close=[None])]}}
+        with patch.object(refresh,'get',lambda url:json.dumps({'chart':{'result':[sample]}})):
+            self.assertEqual(refresh.yahoo('ANT',day,day),123.21)
+            for offset in [-900,3600,-86400]:
+                meta['regularMarketTime']=stamp+offset
+                with self.assertRaises(ValueError):refresh.yahoo('ANT',day,day)
     def test_rebase(self):
         basis=self.run_scan()
         self.assertFalse(self.warnings)

@@ -116,6 +116,16 @@ def yahoo(symbol,date,previous,span='1mo'):
     for i,t in enumerate(data['timestamp']):
         if dt.datetime.fromtimestamp(t,NY).date()==date:
             close=bars['close'][i]
+            if close is None:
+                # The daily bar can lag the regular session's final print.
+                # A dated close still requires a match at a separate provider.
+                meta=data['meta']
+                stamp=dt.datetime.fromtimestamp(meta['regularMarketTime'],NY)
+                cutoff=meta.get('currentTradingPeriod',{}).get('regular',{}).get('end')
+                end=dt.datetime.fromtimestamp(cutoff,NY) if cutoff else dt.datetime.combine(date,dt.time(16),NY)
+                check(end.date()==date and end.hour in (13,16) and end.minute==0 and
+                      0<=(stamp-end).total_seconds()<=180,'not a dated regular closing print')
+                close=meta['regularMarketPrice']
             check(.01<=close<=1000 and bars['low'][i]<=close<=bars['high'][i] and bars['volume'][i]>0,'bad bar')
             return round(close,2)
     raise ValueError('missing session')
@@ -269,31 +279,27 @@ def review(state,today):
     financing.update(state,today,get,attempt,log,warn)
     log('### Valuation leads for review')
     start=(dt.date.fromisoformat(state['companyReview'] or '2026-12-11')-DAY).isoformat()
+    # Issuer indexes are the primary data. Batch supplementary news queries.
+    groups=['("OpenAI" OR "Databricks" OR "Ramp fintech" OR "Anduril")',
+            '("Flock Safety" OR "Shield AI" OR "Anthropic" OR "SpaceX")']
     complete=True
-    issuers={'OpenAI':'openai.com','Databricks':'databricks.com','Ramp fintech':'ramp.com',
-             'Anduril':'anduril.com','Flock Safety':'flocksafety.com','Shield AI':'shield.ai',
-             'Anthropic':'anthropic.com','SpaceX':'spacex.com'}
-    for name,domain in issuers.items():
-        query=f'"{name.split()[0] if name=="Ramp fintech" else name}" (valuation OR funding OR "stock split" OR financing OR IPO OR "tender offer")'
-        official=attempt(name+' issuer news',lambda:rss('site:'+domain+' (funding OR valuation OR financing OR IPO OR split)',start))
-        if official:
-            log('**Issuer domain search · '+domain+'**')
-            for item in official[:4]:
-                log(item)
-        results=attempt(name,lambda:rss(query,start))
+    for group in groups:
+        time.sleep(2)
+        results=attempt('Portfolio news',lambda:rss(group+' (valuation OR funding OR "stock split" OR financing OR IPO OR "tender offer")',start))
         if results is None:
             complete=False
-            continue
-        log(f'**{name}** · {len(results)} leads')
-        results.sort(key=lambda x: (not bool(re.search(r'valuation|valued at|raises? |stock split|tender offer',x,re.I)), -int('$' in x)))
-        for item in results[:5]:
+            break
+        log(f'**{group}** · {len(results)} leads')
+        for item in results[:16]:
             log(item)
-        time.sleep(.4)
     state['coverage']['companyNews']=complete
+    state['coverage']['issuerScanComplete']=len(state['coverage'].get('issuerIndexes',[]))==len(financing.SOURCES)
     if complete:
         state['companyReview']=str(today)
+    elif state['coverage']['issuerScanComplete']:
+        print('::warning::Supplemental news unavailable. Issuer indexes scanned, news date retained.')
     else:
-        warn('Incomplete company news scan. Retained prior scan date.')
+        warn('Incomplete issuer and news scans. Retained prior scan date.')
 
 def period_close(symbol,period):
     day=dt.date.fromisoformat(period)
