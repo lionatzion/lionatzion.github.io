@@ -42,6 +42,39 @@ def collect(root,email):
     if not (root/'submissions.json').exists():
         return
     rows=json.loads((root/'submissions.json').read_text())['filings']['recent']
+    # Use the latest accession per form and period. Do not silently use an
+    # older version when a later amendment fails to download.
+    latest={}
+    for filed,form,acc,doc,period in zip(*(rows[k] for k in ['filingDate','form','accessionNumber','primaryDocument','reportDate'])):
+        base=form.split('/')[0]
+        if base not in {'NPORT-P','N-CSR','N-CSRS'} or not '2026-09-30'<=period<=filed<=str(today):
+            continue
+        if not re.fullmatch(r'\d{10}-\d{2}-\d{6}',acc):
+            continue
+        kind='port' if base=='NPORT-P' else 'report'
+        key=period,kind
+        if key not in latest or (filed,acc)>latest[key][:2]:
+            latest[key]=(filed,acc,'primary_doc.xml' if kind=='port' else doc)
+    reports={}
+    portfolio=[]
+    for period in sorted(set(k[0] for k in latest),reverse=True)[:4]:
+        for kind in ['report','port']:
+            if (period,kind) not in latest:
+                continue
+            filed,acc,doc=latest[period,kind]
+            if not re.fullmatch(r'[\w.-]+\.(?:html?|xml)',doc):
+                continue
+            url=f'https://www.sec.gov/Archives/edgar/data/1867090/{acc.replace("-","")}/{doc}'
+            entry=dict(kind=kind,period=period,acc=acc,filed=filed,url=url)
+            portfolio.append(entry)
+            try:
+                entry['body']=fetch(url,email)
+                reports[url]=entry['body']
+            except Exception as error:
+                print('::warning::Portfolio document unavailable',period,kind,type(error).__name__)
+        if (period,'port') in latest and (period,'report') in latest:
+            break
+    (root/'portfolio.json').write_text(json.dumps(portfolio))
     notices=[]
     for date,form,acc,doc,period in zip(*(rows[k] for k in ['filingDate','form','accessionNumber','primaryDocument','reportDate'])):
         if form.split('/')[0] not in {'8-K','497','497K','N-CSR','N-CSRS','424B3','N-2','N-2ASR'}:
@@ -53,7 +86,7 @@ def collect(root,email):
             continue
         url=f'https://www.sec.gov/Archives/edgar/data/1867090/{acc.replace("-","")}/{doc}'
         try:
-            body=fetch(url,email)
+            body=reports.get(url) or fetch(url,email)
             notices.append(dict(url=url,date=date,body=body,form=form,period=period))
         except Exception as error:
             print('::warning::SEC document unavailable '+str(getattr(error,'code',type(error).__name__)))

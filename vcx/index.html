@@ -27,55 +27,51 @@
 <div class="metrics" aria-live="polite">
 <div>Scenario NAV<strong id="nav">…</strong><small>Per share</small></div>
 <div><span id="kind">Discount to NAV</span><strong id="gap">…</strong><small id="at"></small></div>
-<div>Net assets<strong id="assets">…</strong><small>Fixed share count</small></div>
+<div>Net assets<strong id="assets">…</strong><small id="shareCount"></small></div>
 <div>Reported NAV<strong id="reported">$22.33</strong><small id="reportedDate">September 30, 2026</small></div>
 </div>
 <div class="actions"><button id="share">Share scenario</button><button id="copy">Copy results</button><button id="csv">Download CSV</button><span id="status" role="status"></span></div>
 <textarea readonly hidden id="fallback" aria-label="Copy text manually"></textarea>
 </section>
-<p class="notice">Independent estimate using September holdings and assumed conversion prices. This tool has no affiliation with Fundrise. <a href="#sources">Review assumptions</a></p>
+<p class="notice"><span id="basisLabel"></span> This tool has no affiliation with Fundrise. <a href="#sources">Review assumptions</a></p>
 <div id="news" hidden class="panel"></div>
 <div class="grid">
 <section class="panel inputs"><h2>Valuation inputs</h2>
 <p>Choose a starting point or edit any value. Each preset resets all inputs.</p>
-<div id="presets"><button data-key="base">Latest close</button><button data-key="flat">No OpenAI uplift</button><button data-key="expanded">Expanded financing</button><button data-key="sept">September NAV</button></div>
+<div id="presets"><button data-key="base">Latest close</button><button data-key="flat">No OpenAI uplift</button><button data-key="expanded">Expanded financing</button><button data-key="sept">Baseline NAV</button></div>
 <p id="explain"></p>
 <div id="fields"></div>
 </section>
 <div class="right">
-<section class="panel"><h2>Change in NAV per share</h2><p>Each bar shows the impact of one position relative to September 30.</p>
+<section class="panel"><h2>Change in NAV per share</h2><p>Each bar shows the impact of one position relative to <span id="bridgeDay"></span>.</p>
 <div id="bars"></div><div class="sum">Total change <b id="total"></b></div>
-<details><summary>View exposure breakdown</summary><table><thead><tr><th>Exposure</th><th>Sept. ($M)</th><th>Change ($M)</th><th>Per share</th></tr></thead><tbody id="rows"></tbody></table></details>
+<details><summary>View exposure breakdown</summary><table><thead><tr><th>Exposure</th><th>Baseline ($M)</th><th>Change ($M)</th><th>Per share</th></tr></thead><tbody id="rows"></tbody></table></details>
 </section>
 <section class="panel"><h2>Discount sensitivity</h2><p>Implied VCX prices at different discounts to scenario NAV. These are hypothetical prices.</p>
 <table><thead><tr><th>Discount</th><th>Implied price</th><th>vs. input price</th></tr></thead><tbody id="prices"></tbody></table>
 </section></div></div>
 <section class="panel" id="sources"><h2>Method &amp; sources</h2>
-<p>Start with $809,498,666.89 in net assets. Add the changes below, then divide by 36,247,380 shares. This gives $22.33 per share at the September baseline after rounding. Calculations use full precision.</p>
+<h3>Reconciled portfolio</h3><p id="basisMath"></p><p id="basisLinks"></p>
+<p>Each accepted report replaces the previous net assets, share count and portfolio together. Net assets already include the carrying values of all positions. The calculator adds only changes relative to the selected report. It keeps the last matched portfolio when a newer disclosure lacks an exact share count or the figures disagree.</p>
 <p class="formula">Position change = September exposure × (scenario value ÷ reference value − 1)</p>
 <p>Haircuts reduce gains only. Flock impairment reduces its carrying value directly. Other adjustments enter once in millions of dollars. Discount equals one minus the VCX input price divided by scenario NAV. A price above NAV displays as a premium.</p>
-<h3>Fund disclosures</h3>
-<p>The <a href="https://www.sec.gov/Archives/edgar/data/1867090/000199937126026416/vcx-ncsrs_093026.htm">September 30, 2026 shareholder report</a> provides NAV, share count and portfolio weights. <a href="https://www.sec.gov/Archives/edgar/data/1867090/000186709026000135/xslFormNPORT-P_X01/primary_doc.xml">Form N-PORT</a> provides the net assets and individual security values. The model attributes the following vehicle balances to underlying companies.</p>
-<ul>
-<li><b>Anthropic</b> combines SaxeCap Advisors VIII and AI Access 12 at $173.628474M. <b>SpaceX</b> uses SP Private Investments XIII at $22.330250M.</li>
-<li><b>OpenAI</b> uses an estimated $71.236M based on the reported 8.8% weight. AI-LLM holds $74.505M across two exposures. The exact split is undisclosed.</li>
-<li><b>Databricks</b> combines direct shares and AI Growth GRT at $127.598526M. <b>Anduril</b> combines direct shares and 8VC ANSE at $26.824377M.</li>
-<li><b>Ramp</b> totals $36.987960M across three securities. <b>Flock Group</b> totals $24.179907M across four. The expanded case adds an illustrative $6.5245284M for Shield AI under other adjustments. Its reported holding was $5.100135M. The added gain is hypothetical.</li>
-</ul>
+<h3>How holdings enter the estimate</h3>
+<p>The model uses reported security values. It attributes SaxeCap Advisors VIII and AI Access 12 to Anthropic, SP Private Investments XIII to SpaceX, AI Growth GRT to Databricks and 8VC ANSE to Anduril. An identified direct position is combined with its mapped vehicles. OpenAI uses the disclosed economic weight capped at the mapped holdings, since AI-LLM also owns another exposure. These mappings are estimates.</p>
+<p>Other assets and liabilities stay in net assets. A sold position has no further impact. A position without a recognized mapping stays at its reported value. The exposure breakdown shows the amounts used for this scenario.</p>
 <h3>Daily data checks</h3><div id="coverage"></div>
 <p>After each trading day, the calculator compares regular session closes from <a href="https://stockanalysis.com/stocks/vcx/history/">Stock Analysis</a>, <a href="https://chartexchange.com/symbol/nyse-vcx/historical/">ChartExchange</a> and <a href="https://finance.yahoo.com/quote/VCX/history/">Yahoo Finance</a>. Each symbol needs two matching prices before the set changes. The date above identifies the last accepted session.</p>
-<p>The <a href="https://github.com/lionatzion/lionatzion.github.io/actions/workflows/vcx.yml">daily run</a> checks for filings and portfolio news. Search dates show when the automated searches ran. Coverage can vary. Dated issuer financing announcements can update default valuations for OpenAI, Databricks, Ramp and Anduril. Rumors and preliminary talks stay out of the calculation. A new official NAV is displayed separately until the holdings reconcile.</p>
+<p>The <a href="https://github.com/lionatzion/lionatzion.github.io/actions/workflows/vcx.yml">daily run</a> checks for filings and portfolio news. Search dates show when the automated searches ran. Coverage can vary. Dated issuer financing announcements can update default valuations for OpenAI, Databricks, Ramp and Anduril. Rumors and preliminary talks stay out of the calculation. An updated official NAV appears separately until the portfolio reconciles.</p>
 <h3>Public prices and conversion assumptions</h3>
-<p><span id="marketDate"></span> closes were <a href="https://stockanalysis.com/stocks/vcx/history/">VCX <span id="vcxClose"></span></a>, <a href="https://investor.anthropic.com/stock-quote/stock-quote/default.aspx">ANT <span id="antClose"></span></a> and <a href="https://stockanalysis.com/stocks/spcx/history/">SPCX <span id="spcxClose"></span></a>. The model uses <a href="https://www.sec.gov/Archives/edgar/data/2130357/000162828026072953/anthropicpbc-fwpauswrapcap.htm">an Anthropic issue price of $58.90095</a> and <a href="https://finance.yahoo.com/quote/SPCX/history/?period1=1782691200&amp;period2=1790899200">the September 30 SpaceX close of $150.86</a> as proxies. The prices paid or implied by each vehicle may differ substantially. The Anthropic proxy has a large influence on the result.</p>
+<p><span id="marketDate"></span> closes were <a href="https://stockanalysis.com/stocks/vcx/history/">VCX <span id="vcxClose"></span></a>, <a href="https://investor.anthropic.com/stock-quote/stock-quote/default.aspx">ANT <span id="antClose"></span></a> and <a href="https://stockanalysis.com/stocks/spcx/history/">SPCX <span id="spcxClose"></span></a>. The original September 2026 model used <a href="https://www.sec.gov/Archives/edgar/data/2130357/000162828026072953/anthropicpbc-fwpauswrapcap.htm">an Anthropic issue price of $58.90095</a> and <a href="https://finance.yahoo.com/quote/SPCX/history/?period1=1782691200&amp;period2=1790899200">the September 30 SpaceX close of $150.86</a> as proxies. The prices paid or implied by each vehicle may differ substantially. The Anthropic proxy has a large influence on the result.</p>
 <h3>Private company financing disclosures</h3>
 <p>The table lists the latest dated issuer releases verified by the automated check. Select a date to read the release. Financing values are company-level figures. Fundrise determines the carrying value of each investment separately.</p>
 <table><thead><tr><th>Company</th><th>Release</th><th>Value</th><th>Model use</th></tr></thead><tbody id="financings"></tbody></table>
 <p>Only newer, qualifying disclosures update the default assumptions. Flock uses an impairment percentage. Shield uses a separate hypothetical adjustment. A company valuation alone does not determine either adjustment.</p>
-<h3>Original private valuation assumptions</h3><p>These December 2026 assumptions explain the starting model. The table above tracks company announcements separately from these starting assumptions.</p>
+<h3>Original private valuation assumptions</h3><p>These December 2026 assumptions explain the starting model. Later baselines absorb earlier financing changes into their reference values. The calculator uses period-end market closes for public holdings and dated valuation proxies for private companies. A financing date alone cannot prove exactly when Fundrise changed a carrying value.</p>
 <ul>
 <li><b>OpenAI</b> moves from <a href="https://openai.com/index/accelerating-the-next-phase-ai/">$852B post-money</a> to a <a href="https://www.bloomberg.com/news/articles/2026-11-06/openai-completes-11-billion-portion-of-funding-at-1-25-trillion-value">reported $1.25T financing value</a>. Select No OpenAI uplift to remove this change.</li>
 <li><b>Databricks</b> uses the <a href="https://www.databricks.com/company/newsroom/press-releases/databricks-grows-80-yoy-surpasses-7b-revenue-run-rate-scales">$190B financing</a>. Expanded financing uses <a href="https://www.bloomberg.com/news/articles/2026-12-02/databricks-in-talks-for-232-billion-value-with-new-funding">$232B from reported pre-money discussions</a>. The valuation bases may differ.</li>
-<li><b>Ramp</b> uses a <a href="https://www.bloomberg.com/news/articles/2026-09-08/ramp-in-talks-for-new-funding-at-60-billion-valuation">$44B reference</a>. The latest close and expanded cases apply the <a href="https://www.prnewswire.com/news-releases/ramp-reaches-60-billion-valuation-as-annualized-revenue-tops-2-billion-302909315.html">$60B announcement</a>. September pricing may already reflect some of that change.</li>
+<li><b>Ramp</b> uses a <a href="https://www.bloomberg.com/news/articles/2026-09-08/ramp-in-talks-for-new-funding-at-60-billion-valuation">$44B reference</a>. The December 2026 scenarios used the <a href="https://www.prnewswire.com/news-releases/ramp-reaches-60-billion-valuation-as-annualized-revenue-tops-2-billion-302909315.html">$60B announcement</a>. September pricing may already reflect some of that change.</li>
 <li><b>Anduril</b> uses an illustrative $90B reference drawn from <a href="https://www.theinformation.com/newsletters/dealmaker/anduril-worth-120-billion">employee share sale reporting</a>. The default leaves the holding unchanged.</li>
 </ul>
 <p>Financing values are proxies for changes in holdings. Share classes, dilution, fees, taxes, lockups, sales, new shares and vehicle terms can change the outcome. All other positions and shares outstanding stay fixed. Check <a href="https://fundrise.com/vcx">Fundrise</a> and <a href="https://www.sec.gov/edgar/browse/?CIK=1867090&amp;owner=exclude">EDGAR</a> for later disclosures.</p>

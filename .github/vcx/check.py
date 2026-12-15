@@ -10,14 +10,23 @@ for key,amount in state['marks'].items():
     check(not release.get('announced') and amount==release['value'] and release['url'].startswith('https://'),
           'default has no matching financing release')
 
-marks={'db':190,'oai':1250,'ramp':44,'anduril':90}|state['marks']
-values=[(173.628474,quotes['ANT'],58.90095),(22.33025,quotes['SPCX'],150.86),
-        (71.236,marks['oai'],852),(127.598526,marks['db'],190),(36.98796,marks['ramp'],44),(26.824377,marks['anduril'],90)]
-nav=(809.49866689+sum(v*(price/ref-1) for v,price,ref in values))/36.24738
+base=state['baselines'][state['active']]
+check(round(base['net']/base['shares'],2)==base['nav'],'baseline NAV mismatch')
+total=base['net']
+for key,ref in base['refs'].items():
+    if key in ('ant','spcx'):
+        price=quotes[key.upper()] if state['session']>base['date'] else ref
+    else:
+        dates=state['valuationHistory'].get(key,{})
+        eligible=sorted(d for d in dates if base['date']<d<=state['session'])
+        price=dates[eligible[-1]] if eligible else ref
+    check(price==state['defaults'][key], 'unexpected appreciation')
+    total+=base['holdings'][key]*(price/ref-1)
+nav=total/base['shares']
 check(nav>0,'NAV must be positive')
 discount=abs(100*(1-quotes['VCX']/nav))
-expected=[f'${nav:.2f}',f'{discount:.1f}%',f"${state['official']['nav']:.2f}",'$22.33']
-print('Expected NAV, gap, reported NAV and September baseline:',expected)
+expected=[f'${nav:.2f}',f'{discount:.1f}%',f"${state['official']['nav']:.2f}",f"${base['nav']:.2f}"]
+print('Expected NAV, gap, reported NAV and active baseline:',expected)
 with tempfile.TemporaryDirectory() as d:
     root=Path(d)
     shutil.copyfile(APP,root/'app.js')

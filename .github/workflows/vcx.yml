@@ -3,6 +3,8 @@ on:
   schedule:
     - cron: '37 17 * * 1-5'
       timezone: America/New_York
+    - cron: '17 20 * * 1-5'
+      timezone: America/New_York
   workflow_dispatch:
 
 concurrency:
@@ -23,19 +25,37 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Skip the recovery run after a successful daily refresh
+        id: gate
+        if: github.event.schedule == '17 20 * * 1-5'
+        run: |
+          PYTHONPATH=.github/vcx python3 - <<'PY'
+          import refresh as r
+          now=r.dt.datetime.now(r.NY)
+          today=str(now.date())
+          state=r.json.loads(r.PAT.search(r.APP.read_text())[0])
+          if not r.trading(now.date()) or (state.get('completed')==today and state['session']==today):
+              with open(r.os.environ['GITHUB_OUTPUT'],'a') as f:
+                  print('skip=true',file=f)
+          PY
       - name: Check trading calendar and source parsers
-        run: python3 .github/vcx/test_refresh.py
+        if: steps.gate.outputs.skip != 'true'
+        run: python3 -m unittest discover -s .github/vcx
       - name: Retrieve SEC disclosures with a declared contact
+        if: steps.gate.outputs.skip != 'true'
         env:
           SEC_CONTACT_EMAIL: ${{ secrets.SEC_CONTACT_EMAIL }}
         run: python3 -I .github/vcx/sec.py
       - name: Install verified PDF reader
+        if: steps.gate.outputs.skip != 'true'
         run: |
           python3 -m pip install --only-binary=:all: --require-hashes -r .github/vcx/requirements.txt
       - name: Verify closes and check disclosures
+        if: steps.gate.outputs.skip != 'true'
         id: scan
         run: python3 .github/vcx/refresh.py --apply
       - name: Validate the rendered calculator
+        if: steps.gate.outputs.skip != 'true'
         run: |
           node --check vcx/app.js
           python3 .github/vcx/check.py

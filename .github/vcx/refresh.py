@@ -1,7 +1,7 @@
 """Run on GitHub Ubuntu. Public data only. Dates and sessions use New York time."""
 import collections, datetime as dt, html, json, os, re
 import shutil, subprocess, sys, time, urllib.parse, urllib.request
-import reports, financing
+import reports, financing, baseline
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -106,8 +106,8 @@ def history(body,symbol,date):
             return round(close,2)
     raise ValueError('missing dated history')
 
-def yahoo(symbol,date,previous):
-    data=json.loads(get(f'https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?interval=1d&range=1mo&events=splits'))['chart']['result'][0]
+def yahoo(symbol,date,previous,span='1mo'):
+    data=json.loads(get(f'https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?interval=1d&range={span}&events=splits'))['chart']['result'][0]
     check(data['meta']['symbol']==symbol and data['meta']['currency']=='USD','bad ticker')
     for split in data.get('events',{}).get('splits',{}).values():
         if previous<dt.datetime.fromtimestamp(split['date'],NY).date()<=date:
@@ -295,6 +295,19 @@ def review(state,today):
     else:
         warn('Incomplete company news scan. Retained prior scan date.')
 
+def period_close(symbol,period):
+    day=dt.date.fromisoformat(period)
+    while not trading(day):
+        day-=DAY
+    slug=symbol.lower()
+    links=[f'https://stockanalysis.com/stocks/{slug}/history/',
+           f'https://chartexchange.com/symbol/{SYMBOLS[symbol]}-{slug}/historical/']
+    values=[attempt(symbol+' reference',lambda:history(get(url),symbol,day)) for url in links]
+    values.append(attempt(symbol+' history',lambda:yahoo(symbol,day,day,'1y')))
+    value=consensus(values)
+    log(f'- {symbol} reference close {day} · ${value:.2f}')
+    return value
+
 def run():
     now=dt.datetime.now(NY)
     date=target(now,os.getenv('GITHUB_EVENT_NAME')!='schedule')
@@ -310,6 +323,15 @@ def run():
     else:
         warn('Price verification failed. All previous prices and their date retained.')
     review(state,now.date())
+    log('### Portfolio reconciliation')
+    baseline.roll(state,SEC_DATA,period_close,log,warn)
+    current=state['baselines'][state['active']]
+    state['defaults']=baseline.delta_defaults(state,current)
+    log(f"Active holdings {current['date']} · {current['shares']:,} shares · net assets ${current['net']:,.2f}")
+    if not ISSUES and state['session']==str(date):
+        state['completed']=str(date)
+    else:
+        state.pop('completed',None)
     candidate=PAT.sub(lambda _:json.dumps(state,indent=2,allow_nan=False),code,count=1)
     if '--apply' in sys.argv and json.loads(PAT.search(code)[0])!=state:
         APP.write_text(candidate)

@@ -7,7 +7,7 @@ Use **Run workflow** on **main** to retry after a delay. Before 5 p.m. ET, a man
 ## What the checks mean
 
 - All three tickers need two matching dated USD closes. The run summary records prices by provider. A missing consensus, detected split or unusually large move holds back the entire price set.
-- New Fundrise NAV figures need an unambiguous official per-share disclosure. The fund NAV is separate from the holdings baseline. A new N-PORT or shareholder report requires reconciliation of the holdings, vehicle mappings, assets and shares before changing that baseline.
+- New Fundrise NAV figures need an unambiguous official per-share disclosure. The fund NAV is separate from the holdings baseline. The portfolio reconciliation below runs after every source scan.
 - The workflow checks EDGAR submissions, SEC structured facts, the fund website and financial news. A secondary index can identify filings when SEC access is limited. The filing search date records a scan, not validation of every document. Review the workflow summary for source gaps.
 - Issuer indexes feed dated primary financing disclosures to the calculator. Eligible releases for Ramp, Databricks, Anduril and OpenAI change the closing scenario if newer than the applicable starting assumption. The release date and link appear alongside each figure. Flock and Shield remain informational given their different input structures. News search results never enter the calculation. A missing or ambiguous release retains the last accepted valuation. Verify share classes, pricing basis and potential overlap before interpreting a modeled change as a fund gain.
 - The SEC request step alone receives the repository secret `SEC_CONTACT_EMAIL`. It uses a declared contact, refuses redirects and stores only public responses in the temporary runner directory. Rotate the secret through repository settings. The SEC requests run before any external PDF parsing.
@@ -17,4 +17,17 @@ Use **Run workflow** on **main** to retry after a delay. Before 5 p.m. ET, a man
 
 ## Maintenance
 
-See the run summary and annotations for errors. Review exact source dates before retrying, particularly after a stock split. A new portfolio baseline needs updated tests and versioned scenario links. Keep historical links reproducible. Review the holiday calendar if NYSE rules change. GitHub can delay scheduled jobs and disables scheduled workflows after 60 days of inactivity in public repositories.
+See the run summary and annotations for errors. Review exact source dates before retrying, particularly after a stock split. Every new baseline is versioned so existing scenario links continue to work. Keep historical links reproducible. Review the holiday calendar if NYSE rules change. GitHub can delay scheduled jobs and disables scheduled workflows after 60 days of inactivity in public repositories.
+
+
+## Portfolio reconciliation
+
+A second scheduled check at 8:17 p.m. Eastern skips data collection after a completed refresh and verifies publication. Both schedules use the same job and serialization group.
+
+The job selects the latest amendment for each date and pairs the SEC N-PORT with a matching N-CSR or N-CSRS. It checks the issuer, report period, total investments against positive investment lines, asset and liability arithmetic, rounded statement totals, exact outstanding shares and per-share NAV. Incomplete periods remain pending. A new official NAV can be displayed without changing the modeled portfolio. A quarterly holdings schedule with no exact share count is insufficient.
+
+Each version stores the paired filing links, share count, exact net assets, modeled exposures and valuation references. The calculator uses the full reported net assets once. All unmodeled positions remain inside that amount. The OpenAI weight, where disclosed in the supported format, replaces the vehicle balance and is capped at that balance. Without the weight the exposure is held flat. New vehicles require a verified mapping before they contribute an incremental gain. Missing recognized holdings get no uplift.
+
+For later periods, two historical prices must agree on each relevant public holding's last trading close on or before the report date. Private references absorb dated assumptions and qualifying financing observations through the cutoff. Only later changes enter the default scenario. The December 2026 expanded illustration is retired at the next rollover. Per-company inputs are proxies and cannot establish the exact economic marks inside private investment vehicles.
+
+Run `python3 -m unittest discover -s .github/vcx` for reconciliation tests. The browser check also verifies the current baseline, current default and a historical scenario.

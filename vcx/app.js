@@ -1,8 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const home = 'https://lionatzion.github.io/vcx/';
-const shares = 36.24738, assets = 809.49866689; // millions
-const version = '20261214';
+let version, basis, shares, assets, positions;
 // The daily job replaces only the JSON object between these markers.
 // BEGIN VCX SNAPSHOT
 const snapshot = {
@@ -83,6 +82,55 @@ const snapshot = {
       "url": "https://shield.ai/shield-to-acquire-echodyne-in-a-transaction-valued-at-5-3-billion-and-raise-2-5-billion-at-a-28-8-billion-valuation/",
       "announced": true
     }
+  },
+  "baselines": {
+    "20261214": {
+      "date": "2026-09-30",
+      "net": 809498666.89,
+      "shares": 36247380,
+      "nav": 22.33,
+      "investments": 936391566.51,
+      "lines": 73,
+      "holdings": {
+        "ant": 173628474.0,
+        "spcx": 22330250.0,
+        "db": 127598526.0,
+        "anduril": 26824377.0,
+        "ramp": 36987960.0,
+        "flock": 24179907.0,
+        "shield": 5100135.13,
+        "oai": 71236000.0
+      },
+      "portAcc": "0001867090-26-000135",
+      "reportAcc": "0001999371-26-026416",
+      "portUrl": "https://www.sec.gov/Archives/edgar/data/1867090/000186709026000135/primary_doc.xml",
+      "reportUrl": "https://www.sec.gov/Archives/edgar/data/1867090/000199937126026416/vcx-ncsrs_093026.htm",
+      "refs": {
+        "ant": 58.90095,
+        "spcx": 150.86,
+        "oai": 852,
+        "db": 190,
+        "ramp": 44,
+        "anduril": 90
+      }
+    }
+  },
+  "valuationHistory": {
+    "oai": {
+      "2026-11-06": 1250
+    },
+    "ramp": {
+      "2026-10-15": 60.0
+    }
+  },
+  "active": "20261214",
+  "defaults": {
+    "ant": 121.64,
+    "spcx": 144.76,
+    "oai": 1250,
+    "db": 190,
+    "ramp": 60.0,
+    "anduril": 90
   }
 };
 // END VCX SNAPSHOT
@@ -92,35 +140,24 @@ function dateLabel(iso,year=true){
 const closeDay=dateLabel(snapshot.session,false);
 const fields = [
  ['price','VCX price ($)',snapshot.prices.VCX,.01,1000,closeDay+" default close"],
- ['ant','Anthropic ($/share)',snapshot.prices.ANT,0,1000,'Assumed reference $58.90095'],
- ['spcx','SpaceX ($/share)',snapshot.prices.SPCX,0,1000,'September close $150.86'],
- ['oai','OpenAI ($B)',1250,0,10000,'Reference $852B'],
- ['db','Databricks ($B)',190,0,2000,'Reference $190B'],
- ['ramp','Ramp ($B)',44,0,1000,'Reference $44B'],
- ['anduril','Anduril ($B)',90,0,1000,'Assumed reference $90B'],
+ ...Object.entries({ant:'Anthropic',spcx:'SpaceX',oai:'OpenAI',db:'Databricks',ramp:'Ramp',anduril:'Anduril'}).map(([id,name])=>{
+   const listed=['ant','spcx'].includes(id);
+   return [id,name+(listed?' ($/share)':' ($B)'),snapshot.defaults[id],0,id==='oai'?10000:id==='db'?2000:1000,''];
+ }),
  ['antHair','Anthropic haircut (%)',0,0,100,'Reduces gains only'],
  ['oaiHair','OpenAI haircut (%)',0,0,100,'Reduces gains only'],
- ['flock','Flock impairment (%)',0,0,100,'Loss on $24.18M'],
+ ['flock','Flock impairment (%)',0,0,100,''],
  ['other','Other change ($M)',0,-800,1000,'Signed net adjustment']
 ];
-for(const field of fields){
- if(['oai','db','ramp','anduril'].includes(field[0]) && Object.hasOwn(snapshot.marks,field[0])) field[2]=snapshot.marks[field[0]];
-}
-const flatPrivate={oai:852,db:190,ramp:44,anduril:90};
-const cases = {
+const active=snapshot.baselines[snapshot.active];
+const original=snapshot.active==='20261214';
+const cases={
  base:[closeDay+' model',{},'Uses '+closeDay+' closes and the private valuation inputs below.'],
- flat:['No OpenAI uplift',{oai:852},'OpenAI stays at $852B. Other inputs use the closing model.'],
- expanded:['Expanded financing',{oai:1250,anduril:90,db:232,ramp:60,other:6.5245284},'December 2026 illustration with OpenAI at $1.25T, Databricks at $232B, Ramp at $60B and a hypothetical $6.52M Shield AI gain under Other change.'],
- sept:['September NAV',{ant:58.90095,spcx:150.86,...flatPrivate},'Resets all holdings to September values. The comparison price uses the '+closeDay+' VCX close.']
+ flat:['No OpenAI uplift',{oai:active.refs.oai},'OpenAI remains at the report reference. Other inputs use the closing model.'],
+ expanded:original?['Expanded financing',{oai:1250,anduril:90,db:232,ramp:60,other:6.5245284},'December 2026 illustration including a hypothetical $6.52M Shield AI gain.']:
+   ['Public prices only',Object.fromEntries(['oai','db','ramp','anduril'].map(k=>[k,active.refs[k]])),'Private holdings stay at their reported carrying values.'],
+ sept:['Baseline NAV',active.refs,'No portfolio adjustments. The comparison price uses the '+closeDay+' VCX close.']
 };
-const positions = [
- ['Anthropic',173.628474,'ant',58.90095,'antHair'],
- ['SpaceX',22.33025,'spcx',150.86],
- ['OpenAI',71.236,'oai',852,'oaiHair'],
- ['Databricks',127.598526,'db',190],
- ['Ramp',36.98796,'ramp',44],
- ['Anduril',26.824377,'anduril',90]
-];
 const dollar = x => (x<0?'−':'')+'$'+Math.abs(x).toFixed(2);
 const signed = x => Math.abs(x)<1e-10?'$0.00':(x>0?'+':'')+dollar(x);
 const pct = x => x.toFixed(1)+'%';
@@ -132,6 +169,33 @@ function evidenceLink(container,label,url){
  if(new URL(url).protocol==='https:') a.href=url;
  a.textContent=label;
  container.append(a);
+}
+function selectBasis(id){
+ version=id;
+ basis=snapshot.baselines[id];
+ shares=basis.shares/1e6;
+ assets=basis.net/1e6;
+ const {refs,holdings}=basis;
+ const date=dateLabel(basis.date);
+ positions=Object.keys(refs).map(k=>[({ant:'Anthropic',spcx:'SpaceX'})[k]||names[k],holdings[k]/1e6,k,refs[k],({ant:'antHair',oai:'oaiHair'})[k]]);
+ for(const field of fields){
+   const k=field[0];
+   if(Object.hasOwn(refs,k)) field[5]='Reference $'+refs[k]+(['ant','spcx'].includes(k)?'':'B');
+   if(k==='flock') field[5]='Loss on '+dollar(holdings.flock/1e6)+'M';
+ }
+ const archive=version!==snapshot.active;
+ $('basisLabel').textContent=(archive?'Archived scenario. Presets return to the latest portfolio. ':'')+'Holdings as of '+date+' · Baseline NAV '+dollar(basis.nav)+'.';
+ $('bridgeDay').textContent=date;
+ $('shareCount').textContent=basis.shares.toLocaleString('en-US')+' shares';
+ $('basisMath').textContent=date+' · '+basis.lines+' reported positions. $'+basis.net.toLocaleString('en-US',{minimumFractionDigits:2})+' in net assets divided by '+basis.shares.toLocaleString('en-US')+' shares gives '+dollar(basis.nav)+' per share after rounding.';
+ const links=$('basisLinks');
+ links.replaceChildren();
+ evidenceLink(links,'Shareholder report',basis.reportUrl);
+ links.append(' · ');
+ evidenceLink(links,'Form N-PORT',basis.portUrl.replace('primary_doc.xml','xslFormNPORT-P_X01/primary_doc.xml'));
+}
+function isApplied(id,f){
+ return f.date>active.date && f.date<=snapshot.session && snapshot.marks[id]===f.value && snapshot.defaults[id]===f.value && active.holdings[id]>0;
 }
 function showSnapshot(){
  const {session,prices,fundReview,companyReview,official,updates}=snapshot;
@@ -178,7 +242,7 @@ function showSnapshot(){
      }
      evidenceLink(row.insertCell(),f.date,f.url);
      row.insertCell().textContent='$'+f.value+'B';
-     row.insertCell().textContent=f.announced?'Announced only':snapshot.marks[id]===f.value?'Default input':id==='db'&&f.value===190?'Baseline':'Reference only';
+     row.insertCell().textContent=f.announced?'Announced only':isApplied(id,f)?'Default input':active.refs[id]===f.value?'Baseline':'Reference only';
    }
  }
  $('reported').textContent=dollar(official.nav);
@@ -187,11 +251,14 @@ function showSnapshot(){
  $('antClose').textContent=dollar(prices.ANT);
  $('spcxClose').textContent=dollar(prices.SPCX);
  const entries=[...updates];
+ if(snapshot.pendingPortfolio){
+   entries.unshift({date:snapshot.pendingPortfolio,text:'Portfolio reconciliation pending. Calculations still use the matched '+dateLabel(active.date)+' portfolio.',url:'https://www.sec.gov/edgar/browse/?CIK=1867090&owner=exclude'});
+ }
  for(const [id,value] of Object.entries(snapshot.marks)){
    const f=snapshot.financings?.[id];
-   if(f) entries.push({date:f.date,text:names[id]+' announced a $'+value+'B valuation. The latest close scenario uses it as an assumption.'+(id==='ramp'?' The September carrying value may already reflect part of this change. Set Ramp to $44B to remove the uplift.':''),url:f.url});
+   if(f && isApplied(id,f)) entries.push({date:f.date,text:names[id]+' announced a $'+value+'B valuation. The latest close scenario uses it as an assumption.'+(id==='ramp'&&original?' The September carrying value may already reflect part of this change. Set Ramp to $44B to remove the uplift.':''),url:f.url});
  }
- if(official.date>'2026-09-30') entries.unshift({date:official.date,text:'Fundrise reported NAV of '+dollar(official.nav)+'. The model continues to use September holdings pending reconciliation.',url:official.url});
+ if(official.date>active.date) entries.unshift({date:official.date,text:'Fundrise reported NAV of '+dollar(official.nav)+'. The model uses holdings from '+dateLabel(active.date)+' pending reconciliation.',url:official.url});
  if(entries.length){
    $('news').hidden=false;
    const heading=document.createElement('h2');
@@ -210,13 +277,15 @@ function showSnapshot(){
  }
 }
 showSnapshot();
+selectBasis(snapshot.active);
+document.querySelector('[data-key=expanded]').textContent=cases.expanded[0];
 let current;
 function model(v){
  const rows = positions.map(([name,value,id,ref,hair])=>{
    const change=value*(v[id]/ref-1);
    return [name,value,change>0?change*(1-(v[hair]||0)/100):change];
  });
- rows.push(['Flock',24.179907,-24.179907*v.flock/100],['Other',null,v.other]);
+ rows.push(['Flock',basis.holdings.flock/1e6,-basis.holdings.flock/1e6*v.flock/100],['Other',null,v.other]);
  const delta=rows.reduce((sum,r)=>sum+r[2],0);
  const net=assets+delta, nav=net/shares;
  const discount=nav>0?100*(1-v.price/nav):null;
@@ -244,7 +313,7 @@ function render(shared=false){
    if(!el.validity.valid&&!error) error=label+' must be between '+min+' and '+max+'.';
  }
  actions.forEach(b=>b.disabled=!!error);
- const key=keyFor(v);
+ const key=version===snapshot.active?keyFor(v):null;
  presets.forEach(b=>b.setAttribute('aria-pressed',String(key===b.dataset.key)));
  $('mode').textContent=(shared?'Shared · ':'')+(key?cases[key][0]:'Custom scenario');
  $('explain').textContent=error||(key?cases[key][2]:'Custom values replace the preset. Unmodeled holdings and share count stay fixed.');
@@ -273,13 +342,14 @@ function render(shared=false){
  $('prices').innerHTML=prices.map(([d,p,x])=>'<tr><td>'+d+'%</td><td>'+dollar(p)+'</td><td>'+pct(x)+'</td></tr>').join('')||'<tr><td colspan="3">Unavailable for nonpositive NAV</td></tr>';
 }
 function reset(k){
+ selectBasis(snapshot.active);
  for(const [id,,val] of fields) $(id).value=cases[k][1][id]??val;
  render();
 }
 function loadScenario(){
  const q=new URLSearchParams(location.hash.slice(1));
  if(!location.hash) return reset('base');
- if(q.get('v')!==version||q.size!==fields.length+1||fields.some(([id,,,min,max])=>{
+ if(!Object.hasOwn(snapshot.baselines,q.get('v'))||q.size!==fields.length+1||fields.some(([id,,,min,max])=>{
    const raw=q.get(id);
    return !raw||!/^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(raw)||Number(raw)<min||Number(raw)>max;
  })){
@@ -287,6 +357,7 @@ function loadScenario(){
    $('status').textContent='Invalid or outdated link. Showing the closing model.';
    return;
  }
+ selectBasis(q.get('v'));
  fields.forEach(([id])=>$(id).value=Number(q.get(id)));
  render(true);
 }
@@ -307,14 +378,14 @@ async function copyText(value,message){
 function download(){
  const {v,rows,net,nav,discount,prices,delta}=current;
  const data=[
-  ['VCX independent scenario','2026-12-14'],['Holdings date','2026-09-30'],['Default price date',snapshot.session],['Reported NAV date',snapshot.official.date],
-  ['Scenario link',link(v)],['Baseline net assets USD M',assets],['Shares',36247380],['Reported NAV USD',snapshot.official.nav],['Reported NAV source',snapshot.official.url],
+  ['VCX independent scenario',version],['Holdings date',basis.date],['Holdings source',basis.portUrl],['Shareholder report',basis.reportUrl],['Baseline NAV',basis.nav],['Default price date',snapshot.session],['Reported NAV date',snapshot.official.date],
+  ['Scenario link',link(v)],['Baseline net assets USD M',assets],['Shares',basis.shares],['Reported NAV USD',snapshot.official.nav],['Reported NAV source',snapshot.official.url],
   ['Scenario NAV USD',nav],['Scenario assets USD M',net],['Discount percent (negative is premium)',discount??'N/A'],
   [],['Input','Value'],...fields.map(([id,label])=>[label,v[id]]),
-  [],['Holding','September USD M','Change USD M','Change USD per share','Reference price or USD B'],
+  [],['Holding','Baseline USD M','Change USD M','Change USD per share','Reference price or USD B'],
   ...rows.map(([n,p,d],i)=>[n,p??'',d,d/shares,positions[i]?.[3]??'']),
   ['Total change','',delta,delta/shares],[],['Discount percent','Implied USD','Change percent'],...prices,
-  [],['Company','Release date','Issuer valuation USD B','Applied to default','Source'],...Object.entries(snapshot.financings||{}).map(([id,f])=>[names[id],f.date,f.value,snapshot.marks[id]===f.value?'Yes':'No',f.url]),
+  [],['Company','Release date','Issuer valuation USD B','Applied to default','Source'],...Object.entries(snapshot.financings||{}).map(([id,f])=>[names[id],f.date,f.value,isApplied(id,f)?'Yes':'No',f.url]),
   [],['Hypothetical only. See methodology and source links at',home+'#sources']
  ];
  const csv=data.map(row=>row.map(x=>'"'+String(x).replaceAll('"','""')+'"').join(',')).join('\r\n');
@@ -346,7 +417,7 @@ $('share').onclick=()=>copyText(link(current.v),'Scenario link copied.');
 $('copy').onclick=()=>{
  const {v,nav,discount}=current;
  const gap=discount===null?'Discount unavailable':pct(Math.abs(discount))+(discount<0?' premium':' discount');
- copyText('VCX | Hypothetical NAV '+dollar(nav)+' per share · '+gap+' at '+dollar(v.price)+'\nIndependent scenario based on September 30, 2026 holdings. Default closes from '+dateLabel(snapshot.session)+'.\n'+link(v),'Results and link copied.');
+ copyText('VCX | Hypothetical NAV '+dollar(nav)+' per share · '+gap+' at '+dollar(v.price)+'\nIndependent scenario based on '+dateLabel(basis.date)+' holdings. Default closes from '+dateLabel(snapshot.session)+'.\n'+link(v),'Results and link copied.');
 };
 $('csv').onclick=download;
 function route(){
