@@ -10,7 +10,7 @@ class TestRefresh(unittest.TestCase):
             self.assertTrue(r.trading(dt.date.fromisoformat(d)))
         now=dt.datetime(2026,12,14,15,59,tzinfo=r.NY)
         self.assertEqual(str(r.target(now,True)),'2026-12-11')
-        with self.assertRaises(ValueError):r.target(now,False)
+        self.assertIsNone(r.target(now,False))  # Sunday
         self.assertEqual(str(r.target(now.replace(hour=17),False)),'2026-12-14')
     def test_consensus(self):
         self.assertEqual(r.consensus([1,1,None]),1)

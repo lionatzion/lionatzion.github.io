@@ -1,0 +1,20 @@
+name: VCX recovery
+on:
+  # Separate UTC triggers cover the prior US evening, including Friday into Saturday.
+  schedule:
+    - cron: '41 2 * * 2-6'
+    - cron: '23 12 * * 2-6'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+jobs:
+  recover:
+    if: github.ref == 'refs/heads/main' && github.repository == 'lionatzion/lionatzion.github.io'
+    uses: ./.github/workflows/vcx.yml
+    with:
+      recovery: true
+    secrets:
+      SEC_CONTACT_EMAIL: ${{ secrets.SEC_CONTACT_EMAIL }}

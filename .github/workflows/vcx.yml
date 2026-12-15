@@ -6,6 +6,14 @@ on:
     - cron: '17 20 * * 1-5'
       timezone: America/New_York
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      recovery:
+        type: boolean
+        required: true
+    secrets:
+      SEC_CONTACT_EMAIL:
+        required: true
 
 concurrency:
   group: vcx-publication
@@ -24,59 +32,56 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: main
           persist-credentials: false
-      - name: Skip the recovery run after a successful daily refresh
+      - name: Select the latest eligible New York session
         id: gate
-        if: github.event.schedule == '17 20 * * 1-5'
-        run: |
-          PYTHONPATH=.github/vcx python3 - <<'PY'
-          import refresh as r
-          now=r.dt.datetime.now(r.NY)
-          today=str(now.date())
-          state=r.json.loads(r.PAT.search(r.APP.read_text())[0])
-          if not r.trading(now.date()) or (state.get('completed')==today and state['session']==today):
-              with open(r.os.environ['GITHUB_OUTPUT'],'a') as f:
-                  print('skip=true',file=f)
-          PY
+        env:
+          VCX_RECOVERY: ${{ inputs.recovery }}
+        run: python3 .github/vcx/plan.py
       - name: Check trading calendar and source parsers
-        if: steps.gate.outputs.skip != 'true'
+        if: steps.gate.outputs.action == 'refresh'
         run: python3 -m unittest discover -s .github/vcx
       - name: Retrieve SEC disclosures with a declared contact
-        if: steps.gate.outputs.skip != 'true'
+        if: steps.gate.outputs.action == 'refresh'
         env:
           SEC_CONTACT_EMAIL: ${{ secrets.SEC_CONTACT_EMAIL }}
         run: python3 -I .github/vcx/sec.py
       - name: Install verified PDF reader
-        if: steps.gate.outputs.skip != 'true'
+        if: steps.gate.outputs.action == 'refresh'
         run: |
           python3 -m pip install --only-binary=:all: --require-hashes -r .github/vcx/requirements.txt
       - name: Verify closes and check disclosures
-        if: steps.gate.outputs.skip != 'true'
+        if: steps.gate.outputs.action == 'refresh'
         id: scan
+        env:
+          VCX_SESSION: ${{ steps.gate.outputs.session }}
         run: python3 .github/vcx/refresh.py --apply
       - name: Validate the rendered calculator
-        if: steps.gate.outputs.skip != 'true'
+        if: steps.gate.outputs.action == 'refresh'
         run: |
           node --check vcx/app.js
           python3 .github/vcx/check.py
       - name: Publish only the validated calculator snapshot
+        if: steps.gate.outputs.action != 'holiday'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           repo="repos/$GITHUB_REPOSITORY"
-          test "$(gh api "$repo/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          test "$(gh api "$repo/commits/main" --jq .sha)" = "$(git rev-parse HEAD)"
           if ! git diff --quiet -- vcx/app.js; then
             jq -n --arg sha "$(git rev-parse HEAD:vcx/app.js)" --arg content "$(base64 -w0 vcx/app.js)" \
               '{message:"Refresh VCX closing data and disclosure checks",branch:"main",sha:$sha,content:$content}' |
               gh api -X PUT "$repo/contents/vcx/app.js" --input - --jq .commit.html_url
-          elif curl -fsS --max-time 15 "https://lionatzion.github.io/vcx/app.js?preflight=$GITHUB_RUN_ID" -o "$RUNNER_TEMP/previous.js" &&
+          elif curl -fsS --retry 2 --max-time 15 "https://lionatzion.github.io/vcx/app.js?preflight=$GITHUB_RUN_ID" -o "$RUNNER_TEMP/previous.js" &&
                cmp -s vcx/app.js "$RUNNER_TEMP/previous.js"; then
             exit 0
           fi
           # Retry publication even if a previous run committed but failed to build.
           gh api -X POST "$repo/pages/builds" --jq .status
       - name: Verify public deployment
+        if: steps.gate.outputs.action != 'holiday'
         run: |
           set -euo pipefail
           for i in {1..24}; do

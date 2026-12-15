@@ -72,14 +72,10 @@ def trading(d):
 
 def target(now, manual):
     # Even short sessions get the same late check, well after the closing auction.
-    d=now.date()
+    # A delayed run or next-morning recovery belongs to the previous session.
+    d=now.date() if now.hour>=17 else now.date()-DAY
     if not manual:
-        if not trading(d):
-            return None
-        check(now.hour>=17,'Scheduled run before closing buffer')
-        return d
-    if now.hour<17:
-        d-=DAY
+        return d if trading(d) else None
     while not trading(d):
         d-=DAY
     return d
@@ -316,7 +312,10 @@ def period_close(symbol,period):
 
 def run():
     now=dt.datetime.now(NY)
-    date=target(now,os.getenv('GITHUB_EVENT_NAME')!='schedule')
+    planned=os.getenv('VCX_SESSION')
+    date=dt.date.fromisoformat(planned) if planned else target(now,os.getenv('GITHUB_EVENT_NAME')!='schedule')
+    if planned:
+        check(trading(date) and date==target(now,True),'Invalid or expired session plan')
     if not date:
         log('Exchange holiday. Skipping refresh.')
         return

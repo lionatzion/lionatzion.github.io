@@ -1,8 +1,19 @@
 # VCX daily close
 
-The [workflow](https://github.com/lionatzion/lionatzion.github.io/actions/workflows/vcx.yml) runs on a GitHub-hosted Ubuntu runner at 5:37 p.m. New York time every weekday. The schedule follows daylight saving time. The Python calendar skips standard NYSE holidays. Short sessions use the same evening check. On an exceptional closure, missing dated prices prevent replacement.
+GitHub-hosted Ubuntu runners check the calculator after each trading session. The Mac can remain off.
 
-Use **Run workflow** on **main** to retry after a delay. Before 5 p.m. ET, a manual run checks the prior completed trading day. A manual run on a weekend or holiday checks the latest completed session. Repeated runs with identical results leave the site unchanged.
+| Workflow | When | Purpose |
+| --- | --- | --- |
+| [Daily close](https://github.com/lionatzion/lionatzion.github.io/actions/workflows/vcx.yml) | 5:37 p.m. and 8:17 p.m. Eastern, Monday through Friday | Refresh and retry |
+| [Recovery](https://github.com/lionatzion/lionatzion.github.io/actions/workflows/vcx-recovery.yml) | 02:41 and 12:23 UTC, Tuesday through Saturday | Separate late evening and next morning checks |
+
+Recovery runs at 9:41 p.m. and 7:23 a.m. Eastern in winter, one hour later during daylight saving time. Both workflows depend on GitHub Actions. GitHub can delay or drop an event. The recovery schedule runs even when the primary workflow has no run record.
+
+Every automatic start reads the latest main branch inside the same publication lock. Before 5 p.m. Eastern the target is yesterday, including Friday on Saturday morning. Standard NYSE holidays and weekends are skipped. Short sessions use the same buffer. On an exceptional closure, missing dated prices prevent replacement.
+
+If either the price session or the completion marker is missing for the target day, the job repeats the data checks. Otherwise it checks the public JavaScript against the committed file and requests a Pages rebuild if the site is stale. An incomplete scan clears the completion marker and fails visibly after publishing validated fields. Each run summary records the clock, target, decision and prior state.
+
+For diagnostics, **Run workflow** on **main** in Recovery follows the automatic path. Daily close's manual trigger forces a fresh scan of the latest completed trading session, including on holidays.
 
 ## What the checks mean
 
@@ -21,8 +32,6 @@ See the run summary and annotations for errors. Review exact source dates before
 
 
 ## Portfolio reconciliation
-
-A second scheduled check at 8:17 p.m. Eastern skips data collection after a completed refresh and verifies publication. Both schedules use the same job and serialization group.
 
 The job selects the latest amendment for each date and pairs the SEC N-PORT with a matching N-CSR or N-CSRS. It checks the issuer, report period, total investments against positive investment lines, asset and liability arithmetic, rounded statement totals, exact outstanding shares and per-share NAV. Incomplete periods remain pending. A new official NAV can be displayed without changing the modeled portfolio. A quarterly holdings schedule with no exact share count is insufficient.
 
