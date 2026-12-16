@@ -5,21 +5,21 @@ let version, basis, shares, assets, positions;
 // The daily job replaces only the JSON object between these markers.
 // BEGIN VCX SNAPSHOT
 const snapshot = {
-  "session": "2026-12-15",
+  "session": "2026-12-16",
   "prices": {
-    "VCX": 14.46,
-    "ANT": 129.22,
-    "SPCX": 149.25
+    "VCX": 16.13,
+    "ANT": 131.4,
+    "SPCX": 147.21
   },
-  "fundReview": "2026-12-15",
-  "companyReview": "2026-12-15",
+  "fundReview": "2026-12-16",
+  "companyReview": "2026-12-16",
   "official": {
     "date": "2026-09-30",
     "nav": 22.33,
     "url": "https://www.sec.gov/Archives/edgar/data/1867090/000199937126026416/vcx-ncsrs_093026.htm"
   },
   "marks": {
-    "ramp": 60.0
+    "ramp": 78.0
   },
   "updates": [],
   "coverage": {
@@ -39,7 +39,7 @@ const snapshot = {
     "secFacts": true,
     "fundPage": false,
     "fundNews": true,
-    "attempt": "2026-12-15",
+    "attempt": "2026-12-16",
     "issuerIndexes": [
       "oai",
       "db",
@@ -63,9 +63,9 @@ const snapshot = {
       "url": "https://www.databricks.com/company/newsroom/press-releases/databricks-grows-80-yoy-surpasses-7b-revenue-run-rate-scales"
     },
     "ramp": {
-      "date": "2026-10-15",
-      "value": 60.0,
-      "url": "https://www.prnewswire.com/news-releases/ramp-reaches-60-billion-valuation-as-annualized-revenue-tops-2-billion-302909315.html"
+      "date": "2026-12-16",
+      "value": 78.0,
+      "url": "https://www.prnewswire.com/news-releases/ramp-raises-3-billion-at-78-billion-valuation-to-help-businesses-save-more-money-and-get-more-done-302968806.html"
     },
     "anduril": {
       "date": "2026-05-13",
@@ -121,19 +121,20 @@ const snapshot = {
       "2026-11-06": 1250
     },
     "ramp": {
-      "2026-10-15": 60.0
+      "2026-10-15": 60.0,
+      "2026-12-16": 78.0
     }
   },
   "active": "20261214",
   "defaults": {
-    "ant": 129.22,
-    "spcx": 149.25,
+    "ant": 131.4,
+    "spcx": 147.21,
     "oai": 1250,
     "db": 190,
-    "ramp": 60.0,
+    "ramp": 78.0,
     "anduril": 90
   },
-  "completed": "2026-12-15"
+  "completed": "2026-12-16"
 };
 // END VCX SNAPSHOT
 function dateLabel(iso,year=true){
