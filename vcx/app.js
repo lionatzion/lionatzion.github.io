@@ -14,9 +14,9 @@ const snapshot = {
   "fundReview": "2026-12-16",
   "companyReview": "2026-12-16",
   "official": {
-    "date": "2026-09-30",
-    "nav": 22.33,
-    "url": "https://www.sec.gov/Archives/edgar/data/1867090/000199937126026416/vcx-ncsrs_093026.htm"
+    "date": "2026-11-30",
+    "nav": 26.34,
+    "url": "https://www.sec.gov/Archives/edgar/data/1867090/000121390026129744/ea0315502-01_424b3.htm"
   },
   "marks": {
     "ramp": 78.0
@@ -114,6 +114,38 @@ const snapshot = {
         "ramp": 44,
         "anduril": 90
       }
+    },
+    "20261130-bc41219fc22d": {
+      "date": "2026-11-30",
+      "nav": 26.34,
+      "net": 960720287.1,
+      "shares": 36473815,
+      "holdings": {
+        "ant": 289416000,
+        "spcx": 20667000,
+        "db": 127501000,
+        "anduril": 26824000,
+        "ramp": 49317000,
+        "flock": 24181000,
+        "shield": 5100000,
+        "oai": 93001749
+      },
+      "lines": 54,
+      "investments": 1120503000,
+      "interim": true,
+      "issued": 226435,
+      "prior": "20261214",
+      "reportUrl": "https://www.sec.gov/Archives/edgar/data/1867090/000121390026129744/ea0315502-01_424b3.htm",
+      "reportFiled": "2026-12-15",
+      "reportAcc": "0001213900-26-129744",
+      "refs": {
+        "ant": 106.45,
+        "spcx": 137.92,
+        "oai": 1250,
+        "db": 190,
+        "ramp": 60.0,
+        "anduril": 90
+      }
     }
   },
   "valuationHistory": {
@@ -125,7 +157,7 @@ const snapshot = {
       "2026-12-16": 78.0
     }
   },
-  "active": "20261214",
+  "active": "20261130-bc41219fc22d",
   "defaults": {
     "ant": 131.4,
     "spcx": 147.21,
@@ -134,7 +166,13 @@ const snapshot = {
     "ramp": 78.0,
     "anduril": 90
   },
-  "completed": "2026-12-16"
+  "completed": "2026-12-16",
+  "buyback": {
+    "start": "2026-12-14",
+    "end": "2027-12-13",
+    "limit": 10,
+    "url": "https://www.sec.gov/Archives/edgar/data/1867090/000121390026129744/ea0315502-01_424b3.htm"
+  }
 };
 // END VCX SNAPSHOT
 function dateLabel(iso,year=true){
@@ -150,13 +188,15 @@ const fields = [
  ['antHair','Anthropic haircut (%)',0,0,100,'Reduces gains only'],
  ['oaiHair','OpenAI haircut (%)',0,0,100,'Reduces gains only'],
  ['flock','Flock impairment (%)',0,0,100,''],
- ['other','Other change ($M)',0,-800,1000,'Signed net adjustment']
+ ['other','Other change ($M)',0,-800,1000,'Signed net adjustment'],
+ ['buyPct','Shares repurchased (%)',0,0,snapshot.buyback.limit,'0 to '+snapshot.buyback.limit+'% of starting shares'],
+ ['buyPrice','Average price ($)',snapshot.prices.VCX,.01,1000,'Defaults to VCX close']
 ];
 const active=snapshot.baselines[snapshot.active];
 const original=snapshot.active==='20261214';
 const cases={
  base:[closeDay+' model',{},'Uses '+closeDay+' closes and the private valuation inputs below.'],
- flat:['No OpenAI uplift',{oai:active.refs.oai},'OpenAI remains at the report reference. Other inputs use the closing model.'],
+ flat:snapshot.defaults.oai===active.refs.oai?['5% buyback',{buyPct:5},'Closing model with a hypothetical 5% repurchase at the VCX close.']:['No OpenAI uplift',{oai:active.refs.oai},'OpenAI remains at the report reference. Other inputs use the closing model.'],
  expanded:original?['Expanded financing',{oai:1250,anduril:90,db:232,ramp:60,other:6.5245284},'December 2026 illustration including a hypothetical $6.52M Shield AI gain.']:
    ['Public prices only',Object.fromEntries(['oai','db','ramp','anduril'].map(k=>[k,active.refs[k]])),'Private holdings stay at their reported carrying values.'],
  sept:['Baseline NAV',active.refs,'No portfolio adjustments. The comparison price uses the '+closeDay+' VCX close.']
@@ -187,12 +227,19 @@ function selectBasis(id){
    if(k==='flock') field[5]='Loss on '+dollar(holdings.flock/1e6)+'M';
  }
  const archive=version!==snapshot.active;
- $('basisLabel').textContent=(archive?'Archived scenario. Presets return to the latest portfolio. ':'')+'Holdings as of '+date+' · Baseline NAV '+dollar(basis.nav)+'.';
+ $('basisLabel').textContent=(archive?'Archived scenario. Presets return to the latest portfolio. ':'')+'Holdings as of '+date+(basis.interim?' · Estimated share count':'')+' · Baseline NAV '+dollar(basis.nav)+'.';
  $('bridgeDay').textContent=date;
- $('shareCount').textContent=basis.shares.toLocaleString('en-US')+' shares';
- $('basisMath').textContent=date+' · '+basis.lines+' reported positions. $'+basis.net.toLocaleString('en-US',{minimumFractionDigits:2})+' in net assets divided by '+basis.shares.toLocaleString('en-US')+' shares gives '+dollar(basis.nav)+' per share after rounding.';
  const links=$('basisLinks');
  links.replaceChildren();
+ if(basis.interim){
+   const prior=snapshot.baselines[basis.prior];
+   $('basisMath').textContent=date+' · Fundrise reported '+dollar(basis.nav)+' NAV and '+basis.lines+' investment rows, including grouped investments. The September count of '+prior.shares.toLocaleString('en-US')+' plus '+basis.issued.toLocaleString('en-US')+' shares sold through November gives an estimated '+basis.shares.toLocaleString('en-US')+' shares, assuming no other share changes. Multiplying by the reported NAV implies about '+dollar(assets)+'M in net assets. The supplement does not give an exact balance sheet. OpenAI uses 8.3% of the $1.121B investment total. Other modeled exposures use the disclosed dollar amounts, rounded to thousands.';
+   evidenceLink(links,'November NAV, holdings and share sales',basis.reportUrl);
+   links.append(' · ');
+   evidenceLink(links,'September share count',prior.reportUrl);
+   return;
+ }
+ $('basisMath').textContent=date+' · '+basis.lines+' reported positions. $'+basis.net.toLocaleString('en-US',{minimumFractionDigits:2})+' in net assets divided by '+basis.shares.toLocaleString('en-US')+' shares gives '+dollar(basis.nav)+' per share after rounding.';
  evidenceLink(links,'Shareholder report',basis.reportUrl);
  links.append(' · ');
  evidenceLink(links,'Form N-PORT',basis.portUrl.replace('primary_doc.xml','xslFormNPORT-P_X01/primary_doc.xml'));
@@ -250,12 +297,16 @@ function showSnapshot(){
  }
  $('reported').textContent=dollar(official.nav);
  $('reportedDate').textContent=dateLabel(official.date);
+ const bb=snapshot.buyback;
+ $('buyTitle').textContent='Share buyback · up to '+bb.limit+'%';
+ evidenceLink($('buyTerms'),'Board authorization',bb.url);
+ $('buyTerms').append(' from '+dateLabel(bb.start)+' through '+dateLabel(bb.end)+'.');
  $('vcxClose').textContent=dollar(prices.VCX);
  $('antClose').textContent=dollar(prices.ANT);
  $('spcxClose').textContent=dollar(prices.SPCX);
  const entries=[...updates];
  if(snapshot.pendingPortfolio){
-   entries.unshift({date:snapshot.pendingPortfolio,text:'Portfolio reconciliation pending. Calculations still use the matched '+dateLabel(active.date)+' portfolio.',url:'https://www.sec.gov/edgar/browse/?CIK=1867090&owner=exclude'});
+   entries.unshift({date:snapshot.pendingPortfolio,text:'Portfolio reconciliation pending. Calculations still use the '+dateLabel(active.date)+' portfolio.',url:'https://www.sec.gov/edgar/browse/?CIK=1867090&owner=exclude'});
  }
  for(const [id,value] of Object.entries(snapshot.marks)){
    const f=snapshot.financings?.[id];
@@ -281,6 +332,7 @@ function showSnapshot(){
 }
 showSnapshot();
 selectBasis(snapshot.active);
+document.querySelector('[data-key=flat]').textContent=cases.flat[0];
 document.querySelector('[data-key=expanded]').textContent=cases.expanded[0];
 let current;
 function model(v){
@@ -290,13 +342,20 @@ function model(v){
  });
  rows.push(['Flock',basis.holdings.flock/1e6,-basis.holdings.flock/1e6*v.flock/100],['Other',null,v.other]);
  const delta=rows.reduce((sum,r)=>sum+r[2],0);
- const net=assets+delta, nav=net/shares;
+ const before=assets+delta, beforeNav=before/shares;
+ const bought=Math.floor(basis.shares*v.buyPct/100);
+ const remaining=basis.shares-bought;
+ const cost=bought*v.buyPrice/1e6;
+ const net=before-cost, nav=net/(remaining/1e6);
+ const effect=nav-beforeNav;
+ const bridge=rows.map(([name,value,d])=>[name,value,d,d/shares]);
+ bridge.push(['Buyback',null,-cost,effect]);
  const discount=nav>0?100*(1-v.price/nav):null;
  const prices=nav>0?[50,40,35,30,25,20,10,0].map(d=>{
    const p=nav*(1-d/100);
    return [d,p,100*(p/v.price-1)];
  }):[];
- return {v,rows,delta,net,nav,discount,prices};
+ return {v,rows:bridge,delta:delta-cost,net,nav,discount,prices,bought,remaining,cost,beforeNav,effect};
 }
 function keyFor(v){
  return Object.keys(cases).find(k=>fields.every(([id,,def])=>v[id]===(cases[k][1][id]??def)));
@@ -319,17 +378,22 @@ function render(shared=false){
  const key=version===snapshot.active?keyFor(v):null;
  presets.forEach(b=>b.setAttribute('aria-pressed',String(key===b.dataset.key)));
  $('mode').textContent=(shared?'Shared · ':'')+(key?cases[key][0]:'Custom scenario');
- $('explain').textContent=error||(key?cases[key][2]:'Custom values replace the preset. Unmodeled holdings and share count stay fixed.');
+ $('explain').textContent=error||(key?cases[key][2]:'Custom values replace the preset. The buyback uses the percentage and average price entered above.');
  if(error){
    current=null;
-   for(const id of ['nav','gap','assets','total']) $(id).textContent='N/A';
-   for(const id of ['bars','rows','prices','at']) $(id).textContent='';
+   for(const id of ['nav','gap','assets','total','buyImpact','shareCount']) $(id).textContent='N/A';
+   for(const id of ['bars','rows','prices','at','buyDetail','reportedGap']) $(id).textContent='';
    $('status').textContent=error;
    $('ticker').textContent='Check inputs ↑';
    return;
  }
  current=model(v);
- const {rows,delta,net,nav,discount,prices}=current;
+ const {rows,net,nav,discount,prices,bought,remaining,cost,beforeNav,effect}=current;
+ const reportedGap=100*(1-v.price/snapshot.official.nav);
+ $('reportedGap').textContent=pct(Math.abs(reportedGap))+(reportedGap<0?' premium':' discount')+' at '+dollar(v.price);
+ $('shareCount').textContent=(basis.interim?'Est. ':'')+remaining.toLocaleString('en-US')+' shares';
+ $('buyImpact').textContent=bought?signed(effect)+' per share from buyback':'No buyback assumed';
+ $('buyDetail').textContent=bought?bought.toLocaleString('en-US')+' shares for '+dollar(cost)+'M · '+remaining.toLocaleString('en-US')+' remaining · NAV '+dollar(beforeNav)+' → '+dollar(nav):'The filing authorizes purchases and gives no executed amount.';
  const kind=discount<0?'Premium to NAV':'Discount to NAV';
  $('kind').textContent=kind;
  $('nav').textContent=dollar(nav);
@@ -338,10 +402,10 @@ function render(shared=false){
  $('at').textContent='At '+dollar(v.price);
  $('ticker').textContent='NAV '+dollar(nav)+(discount===null?'':'  ·  '+$('gap').textContent+(discount<0?' premium':' discount'))+'  ·  Share ↑';
  if(nav<=0) $('status').textContent='NAV must be positive to calculate a discount or implied prices.';
- const max=Math.max(.00001,...rows.map(r=>Math.abs(r[2])));
- $('bars').innerHTML=rows.map(([name,,d])=>'<div class="row"><span>'+name+'</span><div class="track"><i class="'+(d<0?'loss':'')+'" style="width:'+50*Math.abs(d)/max+'%"></i></div><span>'+signed(d/shares)+'</span></div>').join('');
- $('total').textContent=signed(delta/shares);
- $('rows').innerHTML=rows.map(([name,value,d])=>'<tr><td>'+name+'</td><td>'+(value===null?'N/A':value.toFixed(3))+'</td><td>'+d.toFixed(3)+'</td><td>'+signed(d/shares)+'</td></tr>').join('');
+ const max=Math.max(.00001,...rows.map(r=>Math.abs(r[3])));
+ $('bars').innerHTML=rows.map(([name,,,d])=>'<div class="row"><span>'+name+'</span><div class="track"><i class="'+(d<0?'loss':'')+'" style="width:'+50*Math.abs(d)/max+'%"></i></div><span>'+signed(d)+'</span></div>').join('');
+ $('total').textContent=signed(nav-assets/shares);
+ $('rows').innerHTML=rows.map(([name,value,d,perShare])=>'<tr><td>'+name+'</td><td>'+(value===null?'N/A':value.toFixed(3))+'</td><td>'+d.toFixed(3)+'</td><td>'+signed(perShare)+'</td></tr>').join('');
  $('prices').innerHTML=prices.map(([d,p,x])=>'<tr><td>'+d+'%</td><td>'+dollar(p)+'</td><td>'+pct(x)+'</td></tr>').join('')||'<tr><td colspan="3">Unavailable for nonpositive NAV</td></tr>';
 }
 function reset(k){
@@ -352,6 +416,11 @@ function reset(k){
 function loadScenario(){
  const q=new URLSearchParams(location.hash.slice(1));
  if(!location.hash) return reset('base');
+ // Links created before buybacks keep their original per-share result.
+ if(q.get('v')==='20261214' && !q.has('buyPct') && !q.has('buyPrice') && q.has('price')){
+   q.set('buyPct','0');
+   q.set('buyPrice',q.get('price'));
+ }
  if(!Object.hasOwn(snapshot.baselines,q.get('v'))||q.size!==fields.length+1||fields.some(([id,,,min,max])=>{
    const raw=q.get(id);
    return !raw||!/^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(raw)||Number(raw)<min||Number(raw)>max;
@@ -381,13 +450,15 @@ async function copyText(value,message){
 function download(){
  const {v,rows,net,nav,discount,prices,delta}=current;
  const data=[
-  ['VCX independent scenario',version],['Holdings date',basis.date],['Holdings source',basis.portUrl],['Shareholder report',basis.reportUrl],['Baseline NAV',basis.nav],['Default price date',snapshot.session],['Reported NAV date',snapshot.official.date],
-  ['Scenario link',link(v)],['Baseline net assets USD M',assets],['Shares',basis.shares],['Reported NAV USD',snapshot.official.nav],['Reported NAV source',snapshot.official.url],
+  ['VCX independent scenario',version],['Holdings date',basis.date],['Holdings source',basis.portUrl||basis.reportUrl],['Share count source',basis.interim?snapshot.baselines[basis.prior].reportUrl:basis.reportUrl],['Baseline NAV',basis.nav],['Default price date',snapshot.session],['Reported NAV date',snapshot.official.date],
+  ['Scenario link',link(v)],['Baseline net assets USD M',assets],['Starting shares',basis.shares],['Baseline share count and net assets',basis.interim?'Estimated':'Reconciled'],
+  ['Authorization source',snapshot.buyback.url],['Hypothetical shares repurchased',current.bought],['Cash spent USD M',current.cost],
+  ['Remaining shares',current.remaining],['Pre-buyback NAV USD',current.beforeNav],['Buyback impact USD per share',current.effect],['Reported NAV USD',snapshot.official.nav],['Reported NAV source',snapshot.official.url],
   ['Scenario NAV USD',nav],['Scenario assets USD M',net],['Discount percent (negative is premium)',discount??'N/A'],
   [],['Input','Value'],...fields.map(([id,label])=>[label,v[id]]),
   [],['Holding','Baseline USD M','Change USD M','Change USD per share','Reference price or USD B'],
-  ...rows.map(([n,p,d],i)=>[n,p??'',d,d/shares,positions[i]?.[3]??'']),
-  ['Total change','',delta,delta/shares],[],['Discount percent','Implied USD','Change percent'],...prices,
+  ...rows.map(([n,p,d,perShare],i)=>[n,p??'',d,perShare,positions[i]?.[3]??'']),
+  ['Total change','',delta,nav-assets/shares],[],['Discount percent','Implied USD','Change percent'],...prices,
   [],['Company','Release date','Issuer valuation USD B','Applied to default','Source'],...Object.entries(snapshot.financings||{}).map(([id,f])=>[names[id],f.date,f.value,isApplied(id,f)?'Yes':'No',f.url]),
   [],['Hypothetical only. See methodology and source links at',home+'#sources']
  ];
@@ -405,22 +476,22 @@ fields.forEach(([id,label,val,min,max,note],i)=>{
    heading.textContent=i===0?'Comparison price':i===1?'Holdings':'Adjustments';
    $('fields').append(heading);
  }
- if(i===0||i%2===1){
+ if(i===0||(i%2===1 && i<11)){
    group=document.createElement('div');
    if(i)group.className='pair';
    $('fields').append(group);
  }
  const field=document.createElement('label');
  field.innerHTML=label+'<input required type="number" id="'+id+'" inputmode="'+(min<0?'text':'decimal')+'" min="'+min+'" max="'+max+'" step="any" value="'+val+'"><span>'+note+'</span>';
- group.append(field);
+ (id==='buyPct'||id==='buyPrice'?$('buyFields'):group).append(field);
 });
-$('fields').addEventListener('input',()=>{edited();render()});
+for(const id of ['fields','buyFields']) $(id).addEventListener('input',()=>{edited();render()});
 presets.forEach(b=>b.onclick=()=>{edited();reset(b.dataset.key)});
 $('share').onclick=()=>copyText(link(current.v),'Scenario link copied.');
 $('copy').onclick=()=>{
  const {v,nav,discount}=current;
  const gap=discount===null?'Discount unavailable':pct(Math.abs(discount))+(discount<0?' premium':' discount');
- copyText('VCX | Hypothetical NAV '+dollar(nav)+' per share · '+gap+' at '+dollar(v.price)+'\nIndependent scenario based on '+dateLabel(basis.date)+' holdings. Default closes from '+dateLabel(snapshot.session)+'.\n'+link(v),'Results and link copied.');
+ copyText('VCX | Hypothetical NAV '+dollar(nav)+' per share · '+gap+' at '+dollar(v.price)+'\nIndependent scenario based on '+dateLabel(basis.date)+' holdings.'+(basis.interim?' Estimated share count.':'')+' Hypothetical buyback '+v.buyPct+'% at '+dollar(v.buyPrice)+'. Default closes from '+dateLabel(snapshot.session)+'.\n'+link(v),'Results and link copied.');
 };
 $('csv').onclick=download;
 function route(){

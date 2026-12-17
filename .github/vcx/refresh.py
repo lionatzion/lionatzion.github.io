@@ -232,7 +232,14 @@ def review(state,today):
                     tagged.append(tag)
                     log(f"- [SEC inline XBRL]({tag['url']}) · {tag['date']} NAV ${tag['nav']:.2f}")
             content=plain(re.sub(r'<(script|style|ix:header)\b.*?</\1>',' ',item['body'],flags=re.S|re.I))
-            observation=attempt('SEC NAV notice',lambda:reports.notice(content,dt.date.fromisoformat(item['date']),item['url']))
+            try:
+                observation=reports.notice(content,dt.date.fromisoformat(item['date']),item['url'])
+            except ValueError:
+                warn('Ambiguous SEC disclosure. Check '+item['url'])
+                continue
+            if (not observation and item['form'].split('/')[0]=='424B3' and
+                    re.search(r"(?:net asset value|NAV) as of [A-Z][a-z]+ [0-9]{1,2}, 20[0-9]{2}.{0,60}\$",content,re.I)):
+                warn('Unparsed dated NAV in prospectus supplement. Review '+item['url'])
             if observation:
                 documents.append(observation)
                 log(f"- [SEC report]({item['url']}) · {observation['date']} NAV ${observation['nav']:.2f}")
@@ -332,7 +339,8 @@ def run():
     baseline.roll(state,SEC_DATA,period_close,log,warn)
     current=state['baselines'][state['active']]
     state['defaults']=baseline.delta_defaults(state,current)
-    log(f"Active holdings {current['date']} · {current['shares']:,} shares · net assets ${current['net']:,.2f}")
+    label='Estimated' if current.get('interim') else 'Reconciled'
+    log(f"{label} holdings {current['date']} · {current['shares']:,} shares · net assets ${current['net']:,.2f}")
     if not ISSUES and state['session']==str(date):
         state['completed']=str(date)
     else:

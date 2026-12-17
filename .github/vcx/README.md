@@ -35,11 +35,21 @@ See the run summary and annotations for errors. Review exact source dates before
 
 The job selects the latest amendment for each date and pairs the SEC N-PORT with a matching N-CSR or N-CSRS. It checks the issuer, report period, total investments against positive investment lines, asset and liability arithmetic, rounded statement totals, exact outstanding shares and per-share NAV. Incomplete periods remain pending. A new official NAV can be displayed without changing the modeled portfolio. A quarterly holdings schedule with no exact share count is insufficient.
 
-Each version stores the paired filing links, share count, exact net assets, modeled exposures and valuation references. The calculator uses the full reported net assets once. All unmodeled positions remain inside that amount. The OpenAI weight, where disclosed in the supported format, replaces the vehicle balance and is capped at that balance. Without the weight the exposure is held flat. New vehicles require a verified mapping before they contribute an incremental gain. Missing recognized holdings get no uplift.
+Each reconciled version stores the paired filing links, share count, exact net assets, modeled exposures and valuation references. The calculator uses the full reported net assets once. All unmodeled positions remain inside that amount. The OpenAI weight, where disclosed in the supported format, replaces the vehicle balance and is capped at that balance. Without the weight the exposure is held flat. New vehicles require a verified mapping before they contribute an incremental gain. Missing recognized holdings get no uplift.
 
 For later periods, two historical prices must agree on each relevant public holding's last trading close on or before the report date. Private references absorb dated assumptions and qualifying financing observations through the cutoff. Only later changes enter the default scenario. The December 2026 expanded illustration is retired at the next rollover. Per-company inputs are proxies and cannot establish the exact economic marks inside private investment vehicles.
 
 Run `python3 -m unittest discover -s .github/vcx` for reconciliation tests. The browser check also verifies the current baseline, current default and a historical scenario.
+
+## November 2026 interim estimate
+
+The [December 15 prospectus supplement](https://www.sec.gov/Archives/edgar/data/1867090/000121390026129744/ea0315502-01_424b3.htm) gives a November 30 NAV of $26.34. The monthly NAV parser recognizes this wording. Review warnings for any unparsed or conflicting dated NAV. Later confirmed NAVs can update the reported card independently.
+
+The reviewed November supplement supplies rounded holdings and sales of 226,435 shares since September. The estimated denominator is 36,247,380 + 226,435, assuming no other share changes. Multiplying by the rounded NAV gives estimated net assets. The gross investment schedule totals $1,120,503,000. The OpenAI weight uses gross investments. The displayed issuer weights sum to 99.8% due to rounding. The model counts neither the issue proceeds nor the pre-November-end appreciation a second time.
+
+Run `python3 .github/vcx/interim.py /path/to/ea0315502-01_424b3.htm` with the original filing to check the reviewed inputs. This version is specific to that supplement. New supplements need independent evidence for the denominator. The normal daily flow can supersede the interim version with a matched exact report of the same or a later date. Earlier shared links retain their stored assumptions.
+
+The 10% program is discretionary. The initial scenario assumes no repurchases. Each hypothetical purchase deducts whole shares and their cost together. Never treat an authorization as execution or subtract purchases already reflected in a newer balance sheet.
 
 ## Independent Cloudflare backup
 

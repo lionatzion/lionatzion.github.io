@@ -129,7 +129,7 @@ def activate(state,record,price):
     book=state.setdefault('baselines',{})
     prior=book.get(state.get('active'),{})
     require(record['date']>=prior.get('date',START),'baseline regression')
-    if prior and prior['date']==record['date']:
+    if prior and prior['date']==record['date'] and not prior.get('interim'):
         for key in ('port','report'):
             if record[key+'Acc']!=prior[key+'Acc']:
                 require((record.get(key+'Filed',''),record[key+'Acc']) >=

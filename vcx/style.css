@@ -82,3 +82,10 @@ footer{padding-bottom:90px}input{scroll-margin-bottom:100px}
 }
 @media(max-width:380px){.pair{grid-template-columns:1fr;gap:0}.metrics{font-size:12px}.metrics small{font-size:11px}strong{font-size:23px}}
 @media print{.actions,.mobile,#presets{display:none}.grid{display:block}.panel{break-inside:avoid}.hero,.metrics strong,.metrics small,.barline b,.barline{color:black;background:white}}
+#reportedGap{display:block;color:var(--lime);font-size:13px}
+.repurchase{display:grid;grid-template-columns:1.1fr 1fr;align-items:center;gap:16px 28px;margin-bottom:20px}
+.repurchase label{margin:0}
+.buyResult{grid-column:1/-1;border-top:1px solid var(--line);padding-top:12px;display:flex;align-items:baseline;gap:5px 14px;flex-wrap:wrap}
+.buyResult b{color:var(--green)}
+.buyResult p{margin:0;font-size:14px}
+@media(max-width:800px){.repurchase{grid-template-columns:1fr}.buyResult{display:block}.buyResult p{margin-top:4px}}

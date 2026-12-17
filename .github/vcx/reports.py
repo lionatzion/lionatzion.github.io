@@ -58,7 +58,10 @@ def notice(body,today,url=FUND):
     if re.search(r'Fundrise Innovation Fund|\bVCX\b',body,re.I) is None:
         return None
     nav=r'(?:NAV|net asset value)(?: \(NAV\))? per (?:common )?share'
-    patterns=[nav+r' (?:as of |on )'+DATE+r'(?: was| is|:)? \$'+NUMBER,
+    # 424B3 supplements put the unit after the amount, unlike balance sheets.
+    patterns=[r"(?:the )?Fund[’']s (?:net asset value|NAV) as of "+DATE+
+              r",? (?:is|was) \$\s?"+NUMBER+r" per (?:common )?share\b",
+              nav+r' (?:as of |on )'+DATE+r'(?: was| is|:)? \$'+NUMBER,
               r'(?:on|as of) '+DATE+r', (?:the (?:Fund[’\x27]s )?)?'+nav+r' (?:was|is|of) \$'+NUMBER,
               r'(?:on|as of) '+DATE+r', NAV was \$'+NUMBER]
     found=set()

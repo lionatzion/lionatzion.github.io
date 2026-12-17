@@ -27,13 +27,19 @@
 <div class="metrics" aria-live="polite">
 <div>Scenario NAV<strong id="nav">…</strong><small>Per share</small></div>
 <div><span id="kind">Discount to NAV</span><strong id="gap">…</strong><small id="at"></small></div>
-<div>Net assets<strong id="assets">…</strong><small id="shareCount"></small></div>
-<div>Reported NAV<strong id="reported">…</strong><small id="reportedDate">Loading report</small></div>
+<div>Modeled net assets<strong id="assets">…</strong><small id="shareCount"></small></div>
+<div>Reported NAV<strong id="reported">…</strong><small id="reportedDate">Loading report</small><small id="reportedGap"></small></div>
 </div>
 <div class="actions"><button id="share">Share scenario</button><button id="copy">Copy results</button><button id="csv">Download CSV</button><span id="status" role="status"></span></div>
 <textarea readonly hidden id="fallback" aria-label="Copy text manually"></textarea>
 </section>
 <p class="notice"><span id="basisLabel"></span> This tool has no affiliation with Fundrise. <a href="#sources">Review assumptions</a></p>
+<section class="panel repurchase" aria-labelledby="buyTitle">
+<div><h2 id="buyTitle">Share buyback</h2><p id="buyTerms"></p>
+<p>Purchases are discretionary. Start at 0% and enter a hypothetical purchase size and average price.</p></div>
+<div id="buyFields" class="pair"></div>
+<div class="buyResult" aria-live="polite"><b id="buyImpact"></b><p id="buyDetail"></p></div>
+</section>
 <div id="news" hidden class="panel"></div>
 <div class="grid">
 <section class="panel inputs"><h2>Valuation inputs</h2>
@@ -43,7 +49,7 @@
 <div id="fields"></div>
 </section>
 <div class="right">
-<section class="panel"><h2>Change in NAV per share</h2><p>Each bar shows the impact of one position relative to <span id="bridgeDay"></span>.</p>
+<section class="panel"><h2>Change in NAV per share</h2><p>Each bar shows a contribution to the change since <span id="bridgeDay"></span>.</p>
 <div id="bars"></div><div class="sum">Total change <b id="total"></b></div>
 <details><summary>View exposure breakdown</summary><table><thead><tr><th>Exposure</th><th>Baseline ($M)</th><th>Change ($M)</th><th>Per share</th></tr></thead><tbody id="rows"></tbody></table></details>
 </section>
@@ -51,10 +57,14 @@
 <table><thead><tr><th>Discount</th><th>Implied price</th><th>vs. input price</th></tr></thead><tbody id="prices"></tbody></table>
 </section></div></div>
 <section class="panel" id="sources"><h2>Method &amp; sources</h2>
-<h3>Reconciled portfolio</h3><p id="basisMath"></p><p id="basisLinks"></p>
-<p>Each accepted report replaces the previous net assets, share count and portfolio together. Net assets already include the carrying values of all positions. The calculator adds only changes relative to the selected report. It keeps the last matched portfolio when a newer disclosure lacks an exact share count or the figures disagree.</p>
+<h3>Portfolio baseline</h3><p id="basisMath"></p><p id="basisLinks"></p>
+<p>The model starts at the selected NAV and applies only subsequent changes. It never adds issuance proceeds or portfolio gains already included in that NAV. A matched shareholder report and Form N-PORT replace interim estimates for the same or a later date. A new monthly NAV can appear separately until its holdings and share count are reviewed.</p>
 <p class="formula">Position change = baseline exposure × (scenario value ÷ reference value − 1)</p>
 <p>Haircuts reduce gains only. Flock impairment reduces its carrying value directly. Other adjustments enter once in millions of dollars. Discount equals one minus the VCX input price divided by scenario NAV. A price above NAV displays as a premium.</p>
+<h3>Share buyback assumptions</h3>
+<p>Each scenario treats the entered percentage as an additional purchase of baseline shares at one average price. It rounds down to whole shares and deducts the cash spent. The 10% ceiling illustrates the original authorization. Actual capacity depends on purchases already made. Fees, taxes and the cost of raising cash are excluded.</p>
+<p class="formula">Post-buyback NAV = (modeled net assets before purchases − cash spent) ÷ remaining shares</p>
+<p>The chart first shows each holding’s impact per starting share. The buyback bar measures the additional change per remaining share. The discount to reported NAV uses the VCX input price and the latest official figure.</p>
 <h3>How holdings enter the estimate</h3>
 <p>The model uses reported security values. It attributes SaxeCap Advisors VIII and AI Access 12 to Anthropic, SP Private Investments XIII to SpaceX, AI Growth GRT to Databricks and 8VC ANSE to Anduril. An identified direct position is combined with its mapped vehicles. OpenAI uses the disclosed economic weight capped at the mapped holdings, since AI-LLM also owns another exposure. These mappings are estimates.</p>
 <p>Other assets and liabilities stay in net assets. A sold position has no further impact. A position without a recognized mapping stays at its reported value. The exposure breakdown shows the amounts used for this scenario.</p>
@@ -66,15 +76,15 @@
 <h3>Private company financing disclosures</h3>
 <p>The table lists the latest dated issuer releases verified by the automated check. Select a date to read the release. Financing values are company-level figures. Fundrise determines the carrying value of each investment separately.</p>
 <table><thead><tr><th>Company</th><th>Release</th><th>Value</th><th>Model use</th></tr></thead><tbody id="financings"></tbody></table>
-<p>Only newer, qualifying disclosures update the default assumptions. Flock uses an impairment percentage. Shield uses a separate hypothetical adjustment. A company valuation alone does not determine either adjustment.</p>
+<p>Only newer, qualifying disclosures update the default assumptions. Flock uses an impairment percentage. Shield can be modeled through Other change. A company valuation alone does not determine either adjustment.</p>
 <h3>Original private valuation assumptions</h3><p>These December 2026 assumptions explain the starting model. Later baselines absorb earlier financing changes into their reference values. The calculator uses period-end market closes for public holdings and dated valuation proxies for private companies. A financing date alone cannot prove exactly when Fundrise changed a carrying value.</p>
 <ul>
-<li><b>OpenAI</b> moves from <a href="https://openai.com/index/accelerating-the-next-phase-ai/">$852B post-money</a> to a <a href="https://www.bloomberg.com/news/articles/2026-11-06/openai-completes-11-billion-portion-of-funding-at-1-25-trillion-value">reported $1.25T financing value</a>. Select No OpenAI uplift to remove this change.</li>
-<li><b>Databricks</b> uses the <a href="https://www.databricks.com/company/newsroom/press-releases/databricks-grows-80-yoy-surpasses-7b-revenue-run-rate-scales">$190B financing</a>. Expanded financing uses <a href="https://www.bloomberg.com/news/articles/2026-12-02/databricks-in-talks-for-232-billion-value-with-new-funding">$232B from reported pre-money discussions</a>. The valuation bases may differ.</li>
-<li><b>Ramp</b> uses a <a href="https://www.bloomberg.com/news/articles/2026-09-08/ramp-in-talks-for-new-funding-at-60-billion-valuation">$44B reference</a>. The December 2026 closing model used the <a href="https://www.prnewswire.com/news-releases/ramp-reaches-60-billion-valuation-as-annualized-revenue-tops-2-billion-302909315.html">$60B announcement</a>. September pricing may already reflect some of that change.</li>
+<li><b>OpenAI</b> moves from <a href="https://openai.com/index/accelerating-the-next-phase-ai/">$852B post-money</a> to a <a href="https://www.bloomberg.com/news/articles/2026-11-06/openai-completes-11-billion-portion-of-funding-at-1-25-trillion-value">reported $1.25T financing value</a>. The November baseline already incorporates the November financing reference.</li>
+<li><b>Databricks</b> uses the <a href="https://www.databricks.com/company/newsroom/press-releases/databricks-grows-80-yoy-surpasses-7b-revenue-run-rate-scales">$190B financing</a>. The original expanded example used <a href="https://www.bloomberg.com/news/articles/2026-12-02/databricks-in-talks-for-232-billion-value-with-new-funding">$232B from reported pre-money discussions</a>. The valuation bases may differ.</li>
+<li><b>Ramp</b> uses a <a href="https://www.bloomberg.com/news/articles/2026-09-08/ramp-in-talks-for-new-funding-at-60-billion-valuation">$44B reference</a>. The November baseline uses the <a href="https://www.prnewswire.com/news-releases/ramp-reaches-60-billion-valuation-as-annualized-revenue-tops-2-billion-302909315.html">$60B announcement</a>. September pricing may already reflect some of that change.</li>
 <li><b>Anduril</b> uses an illustrative $90B reference drawn from <a href="https://www.theinformation.com/newsletters/dealmaker/anduril-worth-120-billion">employee share sale reporting</a>. The default leaves the holding unchanged.</li>
 </ul>
-<p>Financing values are proxies for changes in holdings. Share classes, dilution, fees, taxes, lockups, sales, new shares and vehicle terms can change the outcome. All other positions and shares outstanding stay fixed. Check <a href="https://fundrise.com/vcx">Fundrise</a> and <a href="https://www.sec.gov/edgar/browse/?CIK=1867090&amp;owner=exclude">EDGAR</a> for later disclosures.</p>
+<p>Financing values are proxies for changes in holdings. Share classes, dilution, fees, taxes, lockups, sales, new shares and vehicle terms can change the outcome. Other positions stay at carrying value unless adjusted explicitly. Check <a href="https://fundrise.com/vcx">Fundrise</a> and <a href="https://www.sec.gov/edgar/browse/?CIK=1867090&amp;owner=exclude">EDGAR</a> for later disclosures.</p>
 </section>
 <footer>Independent research for educational use only. No Fundrise sponsorship or endorsement. Estimates are hypothetical and do not constitute investment advice. Shared links include all entered values.</footer>
 <a class="mobile" href="#mode" id="ticker">View results ↑</a>
