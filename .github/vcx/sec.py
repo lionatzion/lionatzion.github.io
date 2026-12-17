@@ -76,22 +76,37 @@ def collect(root,email):
             break
     (root/'portfolio.json').write_text(json.dumps(portfolio))
     notices=[]
+    gaps=[]
+    documents=0
     for date,form,acc,doc,period in zip(*(rows[k] for k in ['filingDate','form','accessionNumber','primaryDocument','reportDate'])):
-        if form.split('/')[0] not in {'8-K','497','497K','N-CSR','N-CSRS','424B3','N-2','N-2ASR'}:
+        if form.split('/')[0] not in {'8-K','497','497K','N-CSR','N-CSRS','424B3','424B2','424B5','N-2','N-2ASR'}:
             continue
         days=240 if form.split('/')[0] in ('N-CSR','N-CSRS') else 120
         if not str(today-dt.timedelta(days=days))<=date<=str(today):
             continue
         if not re.fullmatch(r'\d{10}-\d{2}-\d{6}',acc) or not re.fullmatch(r'[\w.-]+\.html?',doc):
             continue
-        url=f'https://www.sec.gov/Archives/edgar/data/1867090/{acc.replace("-","")}/{doc}'
+        if documents>=20:
+            gaps.append('SEC scan limit reached')
+            break
+        documents+=1
+        folder=f'https://www.sec.gov/Archives/edgar/data/1867090/{acc.replace("-","")}/'
+        url=folder+doc
         try:
             body=reports.get(url) or fetch(url,email)
             notices.append(dict(url=url,date=date,body=body,form=form,period=period))
+            if form.split('/')[0]=='8-K':
+                # Only linked HTML exhibits in the same CIK and accession directory.
+                links=set(re.findall(r"""href=["'](?:\./)?([a-z0-9_.-]*(?:ex[ht-]*[_.-]?99|exhibit[_.-]?99)[a-z0-9_.-]*\.html?)["']""",body,re.I))
+                if len(links)>3:
+                    gaps.append('SEC exhibit scan limit reached')
+                for name in sorted(links-{doc})[:3]:
+                    notices.append(dict(url=folder+name,date=date,body=fetch(folder+name,email),form=form,period=period))
         except Exception as error:
+            if date>='2026-10-01':
+                gaps.append('SEC document unavailable '+acc)
             print('::warning::SEC document unavailable '+str(getattr(error,'code',type(error).__name__)))
-        if len(notices)>=6:
-            break
+    (root/'capital-gaps.json').write_text(json.dumps(gaps))
     (root/'notices.json').write_text(json.dumps(notices))
     print('Read',len(notices),'recent fund documents')
 

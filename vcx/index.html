@@ -34,9 +34,15 @@
 <textarea readonly hidden id="fallback" aria-label="Copy text manually"></textarea>
 </section>
 <p class="notice"><span id="basisLabel"></span> This tool has no affiliation with Fundrise. <a href="#sources">Review assumptions</a></p>
+<section class="panel activity" aria-labelledby="capitalTitle">
+<h2 id="capitalTitle">Disclosed share activity</h2>
+<b id="capitalBalance"></b>
+<p id="capitalFlow"></p><p id="capitalWarning" role="status"></p>
+<details id="capitalRecords"><summary>Transactions and SEC filings</summary><ul id="capitalRows"></ul></details>
+</section>
 <section class="panel repurchase" aria-labelledby="buyTitle">
 <div><h2 id="buyTitle">Share buyback</h2><p id="buyTerms"></p>
-<p>Purchases are discretionary. Start at 0% and enter a hypothetical purchase size and average price.</p></div>
+<p><span id="capacity"></span> Purchases are discretionary.</p></div>
 <div id="buyFields" class="pair"></div>
 <div class="buyResult" aria-live="polite"><b id="buyImpact"></b><p id="buyDetail"></p></div>
 </section>
@@ -62,9 +68,10 @@
 <p class="formula">Position change = baseline exposure × (scenario value ÷ reference value − 1)</p>
 <p>Haircuts reduce gains only. Flock impairment reduces its carrying value directly. Other adjustments enter once in millions of dollars. Discount equals one minus the VCX input price divided by scenario NAV. A price above NAV displays as a premium.</p>
 <h3>Share buyback assumptions</h3>
-<p>Each scenario treats the entered percentage as an additional purchase of baseline shares at one average price. It rounds down to whole shares and deducts the cash spent. The 10% ceiling illustrates the original authorization. Actual capacity depends on purchases already made. Fees, taxes and the cost of raising cash are excluded.</p>
+<p>The daily scan looks for dated, completed VCX share sales and repurchases in SEC filings. Sales add shares and cash. Repurchases remove both. Net proceeds and purchase costs take priority. Gross proceeds or average prices give estimates before fees. Amounts rounded in a filing remain estimates. The next reconciled balance sheet replaces activity through its date. A newer NAV alone leaves the holdings date unchanged.</p>
+<p>Each scenario applies an additional purchase percentage to shares after disclosed trades. It rounds down to whole shares and deducts the cash spent. The illustrative ceiling uses 10% of estimated November shares less disclosed repurchases during the program. Actual capacity can differ. Fees, taxes and the cost of raising cash are excluded.</p>
 <p class="formula">Post-buyback NAV = (modeled net assets before purchases − cash spent) ÷ remaining shares</p>
-<p>The chart first shows each holding’s impact per starting share. The buyback bar measures the additional change per remaining share. The discount to reported NAV uses the VCX input price and the latest official figure.</p>
+<p>The chart first shows each holding’s impact per starting share. Disclosed transactions and the hypothetical purchase each show the incremental change per share. The discount to reported NAV uses the VCX input price and the latest official figure.</p>
 <h3>How holdings enter the estimate</h3>
 <p>The model uses reported security values. It attributes SaxeCap Advisors VIII and AI Access 12 to Anthropic, SP Private Investments XIII to SpaceX, AI Growth GRT to Databricks and 8VC ANSE to Anduril. An identified direct position is combined with its mapped vehicles. OpenAI uses the disclosed economic weight capped at the mapped holdings, since AI-LLM also owns another exposure. These mappings are estimates.</p>
 <p>Other assets and liabilities stay in net assets. A sold position has no further impact. A position without a recognized mapping stays at its reported value. The exposure breakdown shows the amounts used for this scenario.</p>

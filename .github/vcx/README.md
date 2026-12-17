@@ -49,7 +49,17 @@ The reviewed November supplement supplies rounded holdings and sales of 226,435 
 
 Run `python3 .github/vcx/interim.py /path/to/ea0315502-01_424b3.htm` with the original filing to check the reviewed inputs. This version is specific to that supplement. New supplements need independent evidence for the denominator. The normal daily flow can supersede the interim version with a matched exact report of the same or a later date. Earlier shared links retain their stored assumptions.
 
-The 10% program is discretionary. The initial scenario assumes no repurchases. Each hypothetical purchase deducts whole shares and their cost together. Never treat an authorization as execution or subtract purchases already reflected in a newer balance sheet.
+## Share issuance and completed repurchases
+
+The closing workflow reads recent Fundrise SEC HTML reports, prospectuses and 8-K filings, including linked HTML exhibits 99 in the same accession. The scan checks up to 20 primary documents and three exhibits per 8-K. It uses the existing SEC contact and schedules. The transaction history starts October 1, 2026. The September balance sheet already incorporates prior activity.
+
+Each refresh rebuilds shares and cash from the holdings date and the dated disclosure history. A newer NAV alone does not move this cutoff. Issuances add shares and proceeds. Repurchases remove shares and cost. Net proceeds and stated costs take priority over gross proceeds and average prices. Rounded amounts, gross proceeds and price-based cash estimates can differ from actual net cash. Dates are inclusive. A later matched balance sheet absorbs all trades through its date. The calculator never reapplies the November sale to the November estimate.
+
+Repeated periods count once. A consistent longer total covers its component periods. Amended totals for the same period replace the original. A period spanning the holdings date needs an exact comparable prefix through that date. Ambiguity, incomplete downloads and conflicting inputs trigger a warning and retry. The site keeps the last verified activity for that portfolio or the new baseline alone if the portfolio changed. Check the workflow summary and source filing when review is pending. Unsupported formats such as images, tables without accompanying text and some other wording can escape detection. A clean scan cannot prove no trades occurred.
+
+Shared links include the portfolio version and the share activity version. Links predating this change retain their original assumptions. A hypothetical purchase comes last, defaults to zero and uses whole shares. The illustrative cap uses 10% of estimated November shares less disclosed repurchases in periods overlapping the program, including purchases since absorbed by a balance sheet. It is an estimate of capacity. The board authorization alone has zero effect on NAV.
+
+Run `python3 -m unittest discover -s .github/vcx` and `python3 .github/vcx/check.py` with Chrome available as `google-chrome` or via `CHROME_BIN`. The browser check includes synthetic trades that never enter published data.
 
 ## Independent Cloudflare backup
 

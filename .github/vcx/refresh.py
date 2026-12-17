@@ -1,7 +1,7 @@
 """Run on GitHub Ubuntu. Public data only. Dates and sessions use New York time."""
 import collections, datetime as dt, html, json, os, re
 import shutil, subprocess, sys, time, urllib.parse, urllib.request
-import reports, financing, baseline
+import reports, financing, baseline, capital
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -337,6 +337,11 @@ def run():
     review(state,now.date())
     log('### Portfolio reconciliation')
     baseline.roll(state,SEC_DATA,period_close,log,warn)
+    log('### Share issuance and repurchases')
+    notices=SEC_DATA/'notices.json'
+    gaps=SEC_DATA/'capital-gaps.json'
+    capital.update(state,json.loads(notices.read_text()) if notices.exists() else [],plain,log,warn,
+                   json.loads(gaps.read_text()) if notices.exists() and gaps.exists() else ['Missing SEC capital scan'])
     current=state['baselines'][state['active']]
     state['defaults']=baseline.delta_defaults(state,current)
     label='Estimated' if current.get('interim') else 'Reconciled'
