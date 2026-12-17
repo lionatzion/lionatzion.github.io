@@ -11,8 +11,8 @@ const snapshot = {
     "ANT": 131.4,
     "SPCX": 147.21
   },
-  "fundReview": "2026-12-16",
-  "companyReview": "2026-12-16",
+  "fundReview": "2026-12-17",
+  "companyReview": "2026-12-17",
   "official": {
     "date": "2026-11-30",
     "nav": 26.34,
@@ -39,7 +39,7 @@ const snapshot = {
     "secFacts": true,
     "fundPage": false,
     "fundNews": true,
-    "attempt": "2026-12-16",
+    "attempt": "2026-12-17",
     "issuerIndexes": [
       "oai",
       "db",
