@@ -97,5 +97,12 @@ with tempfile.TemporaryDirectory() as d:
     page=root/'index.html'
     page.write_text((APP.parent/'index.html').read_text().replace('</body>',script+'</body>'))
     browser=os.environ.get('CHROME_BIN','google-chrome')
-    result=subprocess.run([browser,'--headless','--disable-gpu','--dump-dom',page.as_uri()],capture_output=True,timeout=35,check=True)
+    # The fixture is self-contained. Isolate Chrome from other jobs and first-run traffic.
+    with tempfile.TemporaryDirectory() as profile:
+        result=subprocess.run([
+            browser, '--headless', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
+            '--disable-background-networking', '--disable-component-update', '--disable-sync',
+            '--host-resolver-rules=MAP * ~NOTFOUND', '--user-data-dir='+profile,
+            '--timeout=10000', '--dump-dom', page.as_uri()
+        ], capture_output=True, timeout=35, check=True)
     check(b'data-result="passed"' in result.stdout,'browser reconciliation failed')
