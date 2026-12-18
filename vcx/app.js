@@ -5,14 +5,14 @@ let version, basis, shares, assets, positions;
 // The daily job replaces only the JSON object between these markers.
 // BEGIN VCX SNAPSHOT
 const snapshot = {
-  "session": "2026-12-17",
+  "session": "2026-12-18",
   "prices": {
-    "VCX": 18.1,
-    "ANT": 137.5,
-    "SPCX": 152.41
+    "VCX": 18.78,
+    "ANT": 155.07,
+    "SPCX": 154.0
   },
-  "fundReview": "2026-12-17",
-  "companyReview": "2026-12-17",
+  "fundReview": "2026-12-18",
+  "companyReview": "2026-12-18",
   "official": {
     "date": "2026-11-30",
     "nav": 26.34,
@@ -39,7 +39,7 @@ const snapshot = {
     "secFacts": true,
     "fundPage": false,
     "fundNews": true,
-    "attempt": "2026-12-17",
+    "attempt": "2026-12-18",
     "issuerIndexes": [
       "oai",
       "db",
@@ -159,14 +159,14 @@ const snapshot = {
   },
   "active": "20261130-bc41219fc22d",
   "defaults": {
-    "ant": 137.5,
-    "spcx": 152.41,
+    "ant": 155.07,
+    "spcx": 154.0,
     "oai": 1250,
     "db": 190,
     "ramp": 78.0,
     "anduril": 90
   },
-  "completed": "2026-12-17",
+  "completed": "2026-12-18",
   "buyback": {
     "start": "2026-12-14",
     "end": "2027-12-13",
