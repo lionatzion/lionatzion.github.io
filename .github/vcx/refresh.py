@@ -1,6 +1,8 @@
 """Run on GitHub Ubuntu. Public data only. Dates and sessions use New York time."""
 import collections, datetime as dt, html, json, os, re
 import shutil, subprocess, sys, time, urllib.parse, urllib.request
+import urllib.error
+import email.utils
 import reports, financing, baseline, capital
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -31,12 +33,44 @@ def warn(message):
     print('::warning::' + message)
     SUMMARY.append('**Attention** ' + message)
 
+# Bound extra waiting across all sources in this single-process refresh.
+RETRY_BUDGET = 90
+
+
 def get(url):
+    global RETRY_BUDGET
     request = urllib.request.Request(url, headers={
         'User-Agent':'VCX Research Monitor/1.0 (https://github.com/lionatzion/lionatzion.github.io/issues)',
         'Accept':'*/*'})
-    with urllib.request.urlopen(request,timeout=18) as response:
-        return response.read(12_000_000).decode('utf-8','replace')
+    for delay in (2, 6, None):
+        try:
+            with urllib.request.urlopen(request,timeout=18) as response:
+                return response.read(12_000_000).decode('utf-8','replace')
+        except urllib.error.HTTPError as exc:
+            exc.close()
+            if delay is None or exc.code not in (429, 500, 502, 503, 504):
+                raise
+            retry = (exc.headers or {}).get('Retry-After')
+            if retry:
+                if retry.isdecimal():
+                    seconds = int(retry)
+                else:
+                    until = email.utils.parsedate_to_datetime(retry)
+                    seconds = (until - dt.datetime.now(dt.timezone.utc)).total_seconds()
+                if seconds > 30:
+                    raise
+                delay = max(delay, seconds)
+        except urllib.error.URLError as exc:
+            if delay is None or not isinstance(exc.reason, (TimeoutError, ConnectionError)):
+                raise
+        except (TimeoutError, ConnectionError):
+            if delay is None:
+                raise
+        # Reserve the timeout of the extra request as well as its backoff.
+        if RETRY_BUDGET < delay + 18:
+            raise TimeoutError("Source retry budget exhausted")
+        RETRY_BUDGET -= delay + 18
+        time.sleep(delay)
 
 def attempt(label, fn):
     try:

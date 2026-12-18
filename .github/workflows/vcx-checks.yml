@@ -1,0 +1,33 @@
+name: VCX pull request checks
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/vcx/**'
+      - '.github/workflows/vcx*.yml'
+      - 'vcx/**'
+
+permissions:
+  contents: read
+concurrency:
+  group: vcx-checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Parse workflow files
+        run: ruby -ryaml -e 'ARGV.each { |file| YAML.parse_file(file) }' .github/workflows/vcx*.yml
+      - name: Test publication, data checks and the recovery schedule
+        run: |
+          python3 -m unittest discover -s .github/vcx
+          node --test .github/vcx/backup/test.mjs
+      - name: Reconcile the checked-in calculator in Chrome
+        run: |
+          node --check vcx/app.js
+          python3 .github/vcx/check.py
